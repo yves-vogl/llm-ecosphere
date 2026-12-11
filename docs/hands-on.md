@@ -138,7 +138,7 @@ The full measured comparison already lives in
 — read it after your own run, it is written as a spoiler. The headline
 number: after finetuning, the character-level model draws against the
 perfect solver **95% of the time**, versus **61%** for the move-level
-model — a large jump in robustness against the strongest possible opponent,
+model (both measured in that lab, before the v0.3.0 held-out correction) — a large jump in robustness against the strongest possible opponent,
 at the cost of a lower win rate against a random one (68.8% vs 79.2%).
 Legality does *not* get worse with the harder tokenizer, which is the
 counter-intuitive result the lab report spends most of its length
@@ -180,7 +180,9 @@ guide reaches a non-default model.)
 
 ### What you should see
 
-Comparing against the 4-head pretrain baseline from the README:
+Comparing against the 4-head pretrain baseline measured in the same
+ablation run (pre-v0.3.0 evaluation, so it differs slightly from the
+README's current reference table):
 
 | metric | 4 heads (baseline) | 1 head |
 |---|---:|---:|
