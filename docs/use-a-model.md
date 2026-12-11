@@ -15,6 +15,14 @@ attaches the model zoo (`base-move.pt`, `expert-move.pt`, `gambler-move.pt`
 and the `-char` variants, each with an `-eval.json`). Download a `.pt` and
 point `--ckpt` (play) or `--model` (arena) at it; no training needed.
 
+Releases after v0.3.0 also carry a signed build-provenance attestation for
+every asset. To check that a downloaded file was built by the release
+workflow from the tagged commit:
+
+```bash
+gh attestation verify expert-move.pt --repo yves-vogl/llm-ecosphere
+```
+
 ### Train it yourself
 
 The alternative takes a few minutes and runs on a plain laptop CPU.
