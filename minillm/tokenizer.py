@@ -49,7 +49,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .game import COLS, N, RESULT_DRAW, RESULT_O, RESULT_X
+from .game import COLS, RESULT_DRAW, RESULT_O, RESULT_X, N
 
 PAD, BOS, EOS = "<pad>", "<bos>", "<eos>"
 SPECIAL_TOKENS = [PAD, BOS, EOS]
@@ -171,7 +171,7 @@ class Tokenizer:
         Path(path).write_text(json.dumps(self.token_to_id, indent=2) + "\n")
 
     @classmethod
-    def load(cls, path: str | Path) -> "Tokenizer":
+    def load(cls, path: str | Path) -> Tokenizer:
         saved = json.loads(Path(path).read_text())
         tok = cls()
         if saved != tok.token_to_id:

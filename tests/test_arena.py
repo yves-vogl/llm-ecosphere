@@ -12,8 +12,7 @@ import random
 import pytest
 import torch
 
-from minillm.arena import (make_model_policy, play_game, play_match,
-                           print_summary, resolve_opponent)
+from minillm.arena import make_model_policy, play_game, play_match, print_summary, resolve_opponent
 from minillm.config import ModelConfig
 from minillm.evaluate import optimal_opponent, random_opponent
 from minillm.game import Game, IllegalMoveError, other

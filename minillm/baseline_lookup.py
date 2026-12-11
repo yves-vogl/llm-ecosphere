@@ -29,20 +29,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 from collections import Counter
 from pathlib import Path
 
 import torch
 
 from .dataset import read_jsonl, split_games
-from .evaluate import (eval_on_val_games, eval_expert_agreement, held_out_games,
-                       model_move_strict)
+from .evaluate import eval_expert_agreement, eval_on_val_games, held_out_games, model_move_strict
 from .game import Game
 from .solver import best_moves
 from .tokenizer import Tokenizer
 from .utils import default_checkpoint, load_model, pick_device, tokenizer_for_checkpoint
-
-import random
 
 
 class LookupModel:

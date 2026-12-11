@@ -32,9 +32,16 @@ import torch
 from .dataset import read_jsonl, split_games, to_gambler_games
 from .game import Game
 from .solver import best_moves
-from .utils import (default_checkpoint, greedy_unit, legal_move_logprobs,
-                    load_model, pick_device, positive_int, sample_unit,
-                    tokenizer_for_checkpoint)
+from .utils import (
+    default_checkpoint,
+    greedy_unit,
+    legal_move_logprobs,
+    load_model,
+    pick_device,
+    positive_int,
+    sample_unit,
+    tokenizer_for_checkpoint,
+)
 
 
 def model_move_strict(model, tokenizer, game: Game, device,

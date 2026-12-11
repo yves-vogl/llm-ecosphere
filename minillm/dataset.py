@@ -29,17 +29,24 @@ from pathlib import Path
 
 import torch
 
-from .game import COLS, O, RESULT_DRAW, RESULT_O, RESULT_X, X
-from .solver import (EMPTY, describe_root_value, enumerate_all_games,
-                     enumerate_expert_games, negamax, sample_expert_games,
-                     sample_random_games)
+from .game import COLS, RESULT_DRAW, RESULT_O, RESULT_X, O, X
+from .solver import (
+    describe_root_value,
+    enumerate_all_games,
+    enumerate_expert_games,
+    negamax,
+    sample_expert_games,
+    sample_random_games,
+)
 from .tokenizer import MAX_GAME_TOKENS, Tokenizer
 
 
 # ----------------------------------------------------------------------
 # Splits
 # ----------------------------------------------------------------------
-def split_games(games: list[dict], val_frac: float = 0.1, seed: int = 42) -> tuple[list[dict], list[dict]]:
+def split_games(
+    games: list[dict], val_frac: float = 0.1, seed: int = 42
+) -> tuple[list[dict], list[dict]]:
     """Deterministic shuffle, then train/val split.
 
     The val games are complete games the model never sees in training.
@@ -142,7 +149,7 @@ def to_gambler_games(games: list[dict]) -> list[dict]:
 # Reflection across the board's vertical axis: A <-> C, B -> B. Rows are
 # untouched — gravity acts per column, so a reflected game is exactly as
 # legal as the original, move for move.
-MIRROR_COLS = dict(zip(COLS, reversed(COLS)))
+MIRROR_COLS = dict(zip(COLS, reversed(COLS), strict=True))
 
 
 def mirror_move(move: str) -> str:

@@ -54,8 +54,7 @@ from .config import ModelConfig
 from .dataset import build_tensors, read_jsonl, split_games, to_gambler_games
 from .model import GPT
 from .tokenizer import TOKENIZERS, get_tokenizer
-from .utils import (non_negative_int, pick_device, positive_float, positive_int,
-                    set_seed)
+from .utils import non_negative_int, pick_device, positive_float, positive_int, set_seed
 
 STAGE_DEFAULTS = {
     #             steps    lr      corpus file
@@ -216,7 +215,9 @@ def main() -> None:
     model.to(device)
     model.train()
 
-    x_train, y_train = build_tensors(train_games, tokenizer, config.block_size, expert_only, winner_only)
+    x_train, y_train = build_tensors(
+        train_games, tokenizer, config.block_size, expert_only, winner_only
+    )
     x_val, y_val = build_tensors(val_games, tokenizer, config.block_size, expert_only, winner_only)
     x_train, y_train = x_train.to(device), y_train.to(device)
     x_val, y_val = x_val.to(device), y_val.to(device)

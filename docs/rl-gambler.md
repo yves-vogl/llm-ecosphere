@@ -26,9 +26,10 @@ and turns it into a win-seeking policy with no dataset at all:
 
 1. **Self-play vs. random.** Each iteration plays a batch of complete
    games. The learner samples moves from its own policy, restricted to
-   legal moves (`legal_move_logprobs`, the same chain-rule move-assembly
-   math as `utils.py`, reimplemented without `@torch.no_grad()` so the
-   sampled action's log-probability stays attached to the graph). The
+   legal moves (`utils.legal_move_logprobs_grad`, the gradient-attached
+   chain-rule move-assembly math that `utils.legal_move_logprobs` wraps in
+   `@torch.no_grad()` for inference, so the sampled action's
+   log-probability stays attached to the graph). The
    opponent samples uniformly at random. The learner alternates sides
    every game so it has to learn to both open (X) and respond (O).
 2. **Reward.** One scalar per finished game, from the learner's own

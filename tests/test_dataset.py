@@ -1,8 +1,12 @@
 """Tensorization: shifted targets, padding, and SFT-style loss masking."""
 
+import json
+import sys
+
 import pytest
 import torch
 
+from minillm import dataset
 from minillm.dataset import build_tensors, split_games, to_gambler_games
 from minillm.tokenizer import CharTokenizer, Tokenizer
 
@@ -17,7 +21,9 @@ def test_split_is_disjoint_and_deterministic():
     train2, val2 = split_games(games, val_frac=0.1, seed=42)
     assert train1 == train2 and val1 == val2
     assert len(val1) == 10
-    ids = lambda gs: {g["moves"][0] for g in gs}
+    def ids(gs):
+        return {g["moves"][0] for g in gs}
+
     assert ids(train1) & ids(val1) == set()
 
 
@@ -255,3 +261,21 @@ def test_dedup_mirror_halves_the_expert_corpus():
     expert_games = enumerate_expert_games(X) + enumerate_expert_games(O)
     deduped = dedup_mirror_games(expert_games)
     assert len(deduped) * 2 == len(expert_games)
+
+
+# ----------------------------------------------------------------------
+# dataset.main: the documented corpus numbers
+# ----------------------------------------------------------------------
+@pytest.mark.parametrize(("extra", "n_all", "n_expert"),
+                         [([], 1310, 334), (["--dedup-mirror"], 655, 167)])
+def test_main_writes_the_documented_corpus(tmp_path, monkeypatch, extra, n_all, n_expert):
+    out = tmp_path / "data"
+    monkeypatch.setattr(sys, "argv", ["dataset", "--out", str(out), *extra])
+    dataset.main()
+    meta = json.loads((out / "meta.json").read_text())
+    assert meta["n_all_games"] == n_all
+    assert meta["n_expert_games"] == n_expert
+    assert meta["mirror_deduped"] == bool(extra)
+    assert meta["positions_solved"] == 694
+    assert len((out / "all_games.jsonl").read_text().splitlines()) == n_all
+    assert len((out / "expert_games.jsonl").read_text().splitlines()) == n_expert

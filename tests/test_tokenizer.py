@@ -4,9 +4,16 @@ import json
 
 import pytest
 
-from minillm.tokenizer import (CHAR_VOCAB, MAX_GAME_CHARS, MAX_GAME_TOKENS,
-                               MOVE_TOKENS, VOCAB, CharTokenizer, Tokenizer,
-                               get_tokenizer)
+from minillm.tokenizer import (
+    CHAR_VOCAB,
+    MAX_GAME_CHARS,
+    MAX_GAME_TOKENS,
+    MOVE_TOKENS,
+    VOCAB,
+    CharTokenizer,
+    Tokenizer,
+    get_tokenizer,
+)
 
 
 def test_vocab_is_15_tokens():

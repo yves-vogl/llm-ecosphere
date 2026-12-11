@@ -103,13 +103,20 @@ def tokenizer_for_checkpoint(ckpt: dict) -> Tokenizer:
     return get_tokenizer(ckpt.get("tokenizer", "move"))
 
 
-@torch.no_grad()
-def logits_for_ids(model: GPT, ids: list[int], device: torch.device) -> torch.Tensor:
+def logits_for_ids_grad(model: GPT, ids: list[int], device: torch.device) -> torch.Tensor:
     """One forward pass over an id sequence; raw logits (1-D tensor,
-    vocab_size) for whatever comes next."""
+    vocab_size) for whatever comes next. Gradient-attached: the single
+    implementation behind `logits_for_ids` (inference, no grad) and the
+    REINFORCE policy in rl.py (needs the graph)."""
     x = torch.tensor([ids], dtype=torch.long, device=device)
     logits, _ = model(x)
     return logits[0, -1]
+
+
+@torch.no_grad()
+def logits_for_ids(model: GPT, ids: list[int], device: torch.device) -> torch.Tensor:
+    """Inference-only `logits_for_ids_grad`: no autograd graph."""
+    return logits_for_ids_grad(model, ids, device)
 
 
 @torch.no_grad()
@@ -128,8 +135,7 @@ def next_token_logits(
     return logits_for_ids(model, tokenizer.encode_prompt(list(moves)), device)
 
 
-@torch.no_grad()
-def legal_move_logprobs(
+def legal_move_logprobs_grad(
     model: GPT,
     tokenizer: Tokenizer,
     moves: list[str],
@@ -143,6 +149,10 @@ def legal_move_logprobs(
     sum of log-probs. At move level this collapses to one log_softmax
     lookup per move (a single forward pass); at char level, moves
     sharing a first character share its cached forward pass too.
+
+    Gradient-attached: the single implementation behind
+    `legal_move_logprobs` (inference, no grad) and rl.py (REINFORCE
+    backpropagates through exactly this quantity).
     """
     base = tuple(tokenizer.encode_prompt(list(moves)))
     cache: dict[tuple[int, ...], torch.Tensor] = {}
@@ -150,7 +160,7 @@ def legal_move_logprobs(
     def logprobs_after(prefix: tuple[int, ...]) -> torch.Tensor:
         if prefix not in cache:
             cache[prefix] = F.log_softmax(
-                logits_for_ids(model, list(prefix), device), dim=-1
+                logits_for_ids_grad(model, list(prefix), device), dim=-1
             )
         return cache[prefix]
 
@@ -162,6 +172,18 @@ def legal_move_logprobs(
             prefix = prefix + (token_id,)
         scores.append(logp)
     return torch.stack(scores)
+
+
+@torch.no_grad()
+def legal_move_logprobs(
+    model: GPT,
+    tokenizer: Tokenizer,
+    moves: list[str],
+    legal_moves: list[str],
+    device: torch.device,
+) -> torch.Tensor:
+    """Inference-only `legal_move_logprobs_grad`: no autograd graph."""
+    return legal_move_logprobs_grad(model, tokenizer, moves, legal_moves, device)
 
 
 @torch.no_grad()

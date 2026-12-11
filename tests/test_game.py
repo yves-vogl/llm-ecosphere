@@ -106,7 +106,9 @@ def test_win_segments_at_3x3_are_the_classic_eight_lines():
         + [[(c, r) for c in range(N)] for r in range(N)]      # horizontals
         + [[(i, i) for i in range(N)], [(i, N - 1 - i) for i in range(N)]]
     )
-    as_sets = lambda lines: {frozenset(line) for line in lines}
+    def as_sets(lines):
+        return {frozenset(line) for line in lines}
+
     assert as_sets(LINES) == as_sets(classic)
     assert len(LINES) == 8
     assert _win_segments() == LINES

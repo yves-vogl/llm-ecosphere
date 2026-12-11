@@ -17,10 +17,16 @@ import torch
 from minillm.config import ModelConfig
 from minillm.game import Game, O, X
 from minillm.model import GPT
-from minillm.rl import (RunningMean, game_return, legal_move_logprobs,
-                         play_episode, policy_gradient_loss, random_move,
-                         run_iteration)
+from minillm.rl import (
+    RunningMean,
+    game_return,
+    play_episode,
+    policy_gradient_loss,
+    random_move,
+    run_iteration,
+)
 from minillm.tokenizer import Tokenizer
+from minillm.utils import legal_move_logprobs_grad
 
 CPU = torch.device("cpu")
 
@@ -99,12 +105,12 @@ def test_random_move_is_legal():
 # ----------------------------------------------------------------------
 # Grad-enabled log-probs match the no-grad utils version, but keep grad
 # ----------------------------------------------------------------------
-def test_legal_move_logprobs_is_grad_attached():
+def test_rl_policy_logprobs_are_grad_attached():
     tok = Tokenizer()
     model = tiny_model(tok.vocab_size)
     game = Game.from_moves(["B1"])
     legal = game.legal_moves()
-    scores = legal_move_logprobs(model, tok, game.history, legal, CPU)
+    scores = legal_move_logprobs_grad(model, tok, game.history, legal, CPU)
     assert scores.requires_grad
     scores.sum().backward()
     assert any(p.grad is not None and torch.any(p.grad != 0)
@@ -180,4 +186,4 @@ def test_gradient_steps_change_parameters():
         optimizer.step()
 
     after = list(model.parameters())
-    assert any(not torch.allclose(b, a) for b, a in zip(before, after))
+    assert any(not torch.allclose(b, a) for b, a in zip(before, after, strict=True))
