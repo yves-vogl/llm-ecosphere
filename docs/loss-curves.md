@@ -8,7 +8,7 @@
 `train.py` logs `train_loss` and `val_loss` to `runs/<stage>/log.csv`
 every 100 steps, and the whole exercise is that one summary number —
 "best val loss 0.4771" — hides a drama the curves make obvious in a
-second. `minillm/plot_loss.py` (new, and deliberately dependent on a
+second. `minillm/plot_loss.py` (deliberately dependent on a
 `pip install matplotlib` that is *not* in `requirements.txt` — the core
 pipeline stays torch+numpy+pytest) renders them:
 

@@ -3,7 +3,7 @@
 This repository contains every stage of a modern language-model pipeline —
 corpus construction, tokenization, a decoder-only Transformer, pretraining,
 supervised finetuning, decoding, evaluation, interpretability — shrunk until
-the whole thing runs on a laptop CPU in about twenty minutes and every single
+the whole thing runs on a laptop CPU in a few minutes and every single
 claim about the model can be checked against ground truth.
 
 The model is a real GPT: the same architecture family as GPT-2/3, Llama and
@@ -51,8 +51,7 @@ finetuning teaches *intent*, you can rerun `make eval` and check.
 
 ## Repo map
 
-The package docstring in `minillm/__init__.py` indexes the core modules
-(`config.py` and `utils.py` are supporting additions beyond it); the full list:
+The package docstring in `minillm/__init__.py` indexes only the core modules; the full list:
 
 | Module | Role |
 | --- | --- |
@@ -68,11 +67,16 @@ The package docstring in `minillm/__init__.py` indexes the core modules
 | `minillm/play.py` | interactive human-vs-model games in the terminal |
 | `minillm/inspect_attention.py` | print per-layer, per-head attention matrices for a game prefix |
 | `minillm/utils.py` | device selection, seeding, checkpoint loading, `next_token_logits` |
+| `minillm/arena.py` | one harness: model vs human / random / solver / another model |
+| `minillm/rl.py` | REINFORCE self-play "RL gambler" (exercise 10) |
+| `minillm/baseline_lookup.py` | no-learning lookup-table baseline (exercise 7) |
+| `minillm/plot_loss.py` | train/val loss curves from `log.csv` as SVG (exercise 6; needs matplotlib) |
 
-Alongside the package: `tests/` (39 tests covering rules, solver, tokenizer,
-masking and causality), `docs/` (this guided tour), and the generated
-artifacts in `data/` and `runs/` — both reproducible from scratch, and
-training is seeded, so your numbers will closely match the ones quoted here.
+Alongside the package: `tests/` (108 tests covering rules, solver, tokenizers,
+masking, causality, KV cache, arena, RL and the lookup baseline), `docs/` (this guided tour), and the generated
+artifacts in `data/` and `runs/` — both reproducible from scratch. Training is
+seeded but not bit-reproducible across platforms and torch versions, so your
+numbers will land near, not exactly on, the ones quoted here.
 
 ## The pipeline, stage by stage
 
@@ -109,15 +113,15 @@ shape of SFT.
 
 Everything is driven by the `Makefile`; run the targets in order. All
 commands use the project venv (`PY := .venv/bin/python`), run on plain CPU,
-and the timings below are from the README:
+and the timings below are rough:
 
 ```bash
 make setup      # one-time: create .venv via uv, install torch + pytest
-make test       # 39 unit tests
+make test       # 108 unit tests
 make data       # enumerate every game                   (seconds)
-make pretrain   # stage 2: learn the rules               (~15 min CPU)
-make finetune   # stage 3: learn to play well            (~5 min CPU)
-make eval       # stage 4: measure what it learned       (~2 min)
+make pretrain   # stage 2: learn the rules               (a few minutes on a laptop CPU)
+make finetune   # stage 3: learn to play well            (a few minutes on a laptop CPU)
+make eval       # stage 4: measure what it learned       (a minute or two)
 make play       # play against it
 ```
 

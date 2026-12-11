@@ -22,8 +22,9 @@ Look again at the shape of `GPT.forward`:
 
 ```python
 x = self.transformer.drop(tok_emb + pos_emb)  # (B, T, C)
-for block in self.transformer.h:
-    x = block(x, record_attn=record_attn)
+for i, block in enumerate(self.transformer.h):
+    x = block(x, record_attn=record_attn,
+              kv_cache=None if kv_caches is None else kv_caches[i])
 x = self.transformer.ln_f(x)
 logits = self.lm_head(x)                      # (B, T, vocab)
 ```

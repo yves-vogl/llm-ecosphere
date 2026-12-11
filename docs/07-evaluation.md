@@ -41,19 +41,23 @@ the default finetuned one.
 ## The strict-argmax move rule
 
 Every strength metric uses the same move-selection rule, so it is worth
-pinning down first. `model_move_strict` takes the model's raw next-token
-logits and picks the argmax **restricted to legal moves**:
+pinning down first. `model_move_strict` ranks the legal moves by their joint
+token log-probability (`utils.legal_move_logprobs`) and picks the argmax
+**restricted to legal moves** (or samples from them when `--temperature > 0`):
 
 ```python
-def model_move_strict(model, tokenizer, game: Game, device) -> str:
-    """The model's favourite LEGAL move (argmax over legal tokens only)."""
-    logits = next_token_logits(model, tokenizer, game.history, device)
-    legal_ids = tokenizer.encode(game.legal_moves())
-    best_id = max(legal_ids, key=lambda i: logits[i].item())
-    return tokenizer.id_to_token[best_id]
+def model_move_strict(model, tokenizer, game: Game, device,
+                      temperature: float = 0.0, generator=None) -> str:
+    """The model's favourite LEGAL move (argmax over legal moves only)."""
+    legal = game.legal_moves()
+    scores = legal_move_logprobs(model, tokenizer, game.history, legal, device)
+    if temperature and temperature > 0.0:
+        probs = torch.softmax(scores / temperature, dim=0)
+        return legal[int(torch.multinomial(probs, 1, generator=generator))]
+    return legal[int(scores.argmax())]
 ```
 
-Deterministic (no sampling temperature), and it never crashes the game even
+Deterministic at the default temperature 0, and it never crashes the game even
 if the model's global argmax were illegal. This deliberately separates two
 questions: "does the model *know* the rules?" (measured by the legality
 metrics, which look at the unconstrained distribution) and "how strong is its
@@ -62,15 +66,26 @@ not contaminate the strength numbers).
 
 ## Metric 1: teacher-forced legality on held-out games
 
-`eval_on_val_games` replays the validation games — the same 10% split that
-was held out during training (`split_games(..., val_frac=ckpt.get("val_frac", 0.1))`,
+`eval_on_val_games` replays the held-out games. `held_out_games()` starts from
+the 10% validation split (`split_games(..., val_frac=ckpt.get("val_frac", 0.1))`,
 reusing the fraction recorded in the checkpoint so "held-out" stays honest
-even after a non-default run). At every position *before* each recorded move,
+even after a non-default run). For a **finetuned** checkpoint it then removes
+every game the finetuning stage trained on: finetuning re-splits a different
+corpus (expert games, or decisive games for the gambler), so a game in the
+all-games validation split can still sit in the finetuning train split. Of the
+131 validation games that removes 26 for the expert objective and 85 for the
+gambler; pretrained checkpoints keep all 131. The number dropped is printed and
+stored as `excluded_finetune_train_games` in the eval JSON.
+
+> **Note:** teacher-forced numbers for finetuned checkpoints in lab reports
+> written before v0.3.0 include those games, so they are slightly optimistic.
+
+At every position *before* each recorded move,
 it asks the model for its next-token distribution, scores it, then pushes the
 **recorded** move, not the model's:
 
 ```python
-if tokenizer.id_to_token[int(logits.argmax())] in legal:
+if greedy_unit(model, tokenizer, game.history, device) in legal:
     argmax_legal += 1
 ...
 game.push(recorded_move)  # follow the recorded game, not the model
@@ -78,13 +93,13 @@ game.push(recorded_move)  # follow the recorded game, not the model
 
 This is teacher forcing: the model is always evaluated on positions from real
 games, never on positions of its own making. Across the 131 validation games
-that yields **1062 positions** and two numbers:
+that yields **1062 positions** (pretrained checkpoint) and two numbers:
 
 - `argmax_legal_rate` — fraction of positions where the single most likely
   token is a legal move.
 - `mean_legal_prob_mass` — the softmax probability the model puts on the set
   of legal moves, averaged over positions
-  (`probs[legal_ids].sum()`). This is stricter than the argmax rate: a model
+  (`legal_move_logprobs(...).exp().sum()`). This is stricter than the argmax rate: a model
   can have a legal argmax while still leaking 10% of its probability onto
   impossible moves, occupied cells, or floating cells like C3 with C2 empty.
 
@@ -96,7 +111,7 @@ from the full softmax (multinomial, seeded generator — no legality mask on
 the first draw):
 
 ```python
-if token not in game.legal_moves():
+if attempt not in game.legal_moves():
     illegal += 1
     clean = False
     # project onto the legal moves so the rollout can continue
@@ -123,7 +138,7 @@ query: after the final move, is the model's argmax token the correct result
 marker (`#X`, `#O`, or `#=`)?
 
 ```python
-result_correct += tokenizer.id_to_token[int(logits.argmax())] == g["result"]
+result_correct += greedy_unit(model, tokenizer, game.history, device) == g["result"]
 ```
 
 This tests something distinct from playing: to emit `#X` the model must have
@@ -137,7 +152,7 @@ world model, evaluated on 131 game endings.
 policy, alternating which side the model takes:
 
 ```python
-play_one(model, tokenizer, device, "X" if i % 2 == 0 else "O", opponent)
+play_one(model, tokenizer, device, "X" if i % 2 == 0 else "O", opponent, temperature, generator)
 ```
 
 Alternation matters: X has a large first-move advantage in the raw statistics
@@ -262,7 +277,7 @@ over whole games it cuts the clean-game rate from 98.0% to 90.5%.
 
 ## What these evals do not cover
 
-Honesty section. This harness is good, and it still has blind spots:
+Limitations:
 
 - **Coverage is sampled, not exhaustive.** 414 agreement positions out of the 505
   reachable positions with a move to make (694 total positions solved per
@@ -274,9 +289,10 @@ Honesty section. This harness is good, and it still has blind spots:
 - **History-vs-position aliasing** (metric 5): one history per position is
   scored. A model that answers well for one move order and badly for another
   reaching the same board is not fully characterized.
-- **Strength is only measured under strict argmax.** How robust the policy is
-  under temperature sampling — the mode `play.py` and `sample.py` can use —
-  is not evaluated here.
+- **Strength is measured under strict argmax by default.** `--temperature T`
+  samples the model's move in the vs-random / vs-optimal matches (see
+  [the temperature sweep](temperature-sweep.md)); the legality metrics and
+  solver agreement stay argmax-based.
 - **No calibration metric.** We check *where* the probability mass sits
   (legal vs illegal) but never whether 80% confidence means being right 80%
   of the time.
@@ -287,7 +303,7 @@ Honesty section. This harness is good, and it still has blind spots:
 - **Evals ran on the data the pipeline generated.** Since the game is solved
   and enumerable this is fine here — but the habit of grading a model with
   machinery from its own training pipeline is exactly how real-world eval
-  contamination happens, and it deserves a raised eyebrow on principle.
+  contamination happens.
 
 The gap the table leaves open is the interesting one: 86.5% of individual
 moves are optimal, yet only 61% of full games against the solver are — errors

@@ -467,8 +467,8 @@ concrete next steps already exist in this repo:
   in `make eval` at this scale — is a natural, currently-missing addition
   to [08 — Exercises](08-exercises.md).
 - **An RL stage, for §3's self-improvement material.**
-  [Exercise 10](08-exercises.md#10-an-rl-stage-reinforce-self-play-after-sft--a-weekend)
-  already sketches a REINFORCE self-play loop on top of the finetuned
+  `minillm/rl.py` already implements a REINFORCE self-play loop
+  ([lab report](rl-gambler.md)) on top of the pretrained
   checkpoint — the closest this repo comes to the training-signal-from-a-model
   idea in §3.3, minus the "AI feedback" (the reward is the exact game
   engine, not a learned judge).

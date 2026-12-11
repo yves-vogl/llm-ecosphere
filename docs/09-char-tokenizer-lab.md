@@ -69,7 +69,7 @@ splitting lives entirely inside `CharTokenizer`. Consequences downstream:
   `runs/eval_pretrain.json` / `runs/eval.json` exactly (the sole
   difference, `mean_legal_prob_mass` at the 8th decimal, is
   `exp(log_softmax)` vs `softmax` floating-point noise). The comparison
-  below is therefore apples to apples. The test suite grew from 39 to 56.
+  below is therefore apples to apples. The test suite grew from 39 to 56 (at the time).
 
 Training used the exercise's recommended hygiene:
 
@@ -202,12 +202,7 @@ It's *consistency*. The character/factorized policy is a reliable,
 low-variance drawer against the solver; the move policy is high-variance,
 its defensive strength hostage to which best-val-loss checkpoint you
 happen to land on. The legality gain does hold up across seeds (clean
-self-play 98.2% vs 91.2%, in the same direction on every seed). Stated
-plainly, the meta-lesson: one seed told two stories — move is sharper,
-char is a far better wall — and multi-seed shows one of those was real
-(char reliably draws) and the other was noise (the attacking strengths
-are actually tied). That's the whole argument for reporting seeds instead
-of a single run.
+self-play 98.2% vs 91.2%, in the same direction on every seed).
 
 **Reproduce it:** 3 seeds x {move, char} x {pretrain, finetune} —
 `python -m minillm.train --seed S [--tokenizer char --block-size 24] ...`

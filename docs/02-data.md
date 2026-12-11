@@ -166,7 +166,7 @@ actual curves from `runs/pretrain/log.csv`.
 ## build_tensors: from transcripts to (x, y)
 
 Training consumes two integer tensors of shape `(N, block_size)` built by
-`build_tensors(games, tokenizer, block_size, expert_only=False)` in
+`build_tensors(games, tokenizer, block_size, expert_only=False, winner_only=False)` in
 `minillm/dataset.py`. `block_size` is 16 (from `ModelConfig` in
 `minillm/config.py`); the longest possible game sequence is
 `MAX_GAME_TOKENS = 1 + 9 + 1 + 1 = 12` tokens, so everything fits with room
@@ -239,23 +239,23 @@ The one flag that separates pretraining from finetuning tensors is
 `expert_only`. `minillm/train.py` sets it from the stage name:
 
 ```python
-expert_only = args.stage == "finetune"
+expert_only = args.stage == "finetune" and not is_gambler
+winner_only = is_gambler
 ...
-x_train, y_train = build_tensors(train_games, tokenizer, config.block_size, expert_only)
+x_train, y_train = build_tensors(train_games, tokenizer, config.block_size, expert_only, winner_only)
 ```
 
-Inside `build_tensors`, when the flag is on and the target token is a move,
+Inside `build_tensors`, when a flag is on and the target token is a move,
 the mover is derived from the move *number* and compared against the game's
-`"expert"` field:
+`"expert"` field (or its `"winner"` field for the gambler objective):
 
 ```python
-if expert_only and tokenizer.is_move_id(target):
-    # seq[1] is move 1, seq[2] move 2, ... target sits at index t+1, so
-    # it is move number t+1. X plays the odd moves (1st, 3rd, ...), O the
-    # even ones.
-    mover = X if (t + 1) % 2 == 1 else O
-    if mover != game["expert"]:
-        continue  # leave -1: do not imitate the opponent
+if (expert_only or winner_only) and tokenizer.is_move_id(target):
+    move_no = t // tokenizer.tokens_per_move + 1   # 1 token/move (move level), 2 (char level)
+    mover = X if move_no % 2 == 1 else O
+    imitated = game["expert"] if expert_only else game["winner"]
+    if mover != imitated:
+        continue  # leave -1: do not imitate the opponent / loser
 ```
 
 X always moves first, so odd move numbers are X and even ones are O — the

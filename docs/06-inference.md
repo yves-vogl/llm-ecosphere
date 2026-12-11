@@ -9,15 +9,14 @@ lives in `minillm/utils.py`:
 ```python
 @torch.no_grad()
 def next_token_logits(model, tokenizer, moves, device):
-    ids = tokenizer.encode([BOS] + list(moves))
-    x = torch.tensor([ids], dtype=torch.long, device=device)
-    logits, _ = model(x)
-    return logits[0, -1]
+    return logits_for_ids(model, tokenizer.encode_prompt(list(moves)), device)
 ```
 
 Encode the history, one forward pass, take the last position's scores.
-`play.py`, `sample.py` and `evaluate.py` all build on this vector; they only
-differ in what they do with it.
+`play.py`'s `p` command and `arena.py`'s `why` print this vector; the
+move-picking helpers (`legal_move_logprobs`, `greedy_unit`, `sample_unit`) are
+built on the same `logits_for_ids` forward pass; `sample.py` goes through
+`GPT.generate`. They only differ in what they do with the scores.
 
 ## The autoregressive loop
 
@@ -25,9 +24,11 @@ differ in what they do with it.
 is short enough to quote almost whole:
 
 ```python
-for _ in range(max_new_tokens):
-    idx_cond = idx[:, -self.config.block_size :]
-    logits, _ = self(idx_cond)
+for step in range(max_new_tokens):
+    if kv_caches is None:  # default, naive path
+        idx_cond = idx[:, -self.config.block_size :]
+        logits, _ = self(idx_cond)
+    # (opt-in KV-cache branches elided)
     logits = logits[:, -1, :]  # (1, vocab)
     ...pick next_id...
     idx = torch.cat((idx, next_id), dim=1)
@@ -124,22 +125,24 @@ if allowed_ids is not None:
 ```
 
 Every token outside `allowed_ids` gets `-inf`, so after softmax it has
-probability zero — the model *cannot* emit it. `play.py` uses this idea (via
-its own local `sample()` in `model_move()`) to implement its two modes:
+probability zero — the model *cannot* emit it. `play.py` implements the same
+idea differently: in strict mode `sample_legal()` softmaxes the joint
+log-probabilities of the legal moves (`utils.legal_move_logprobs`, which also
+handles two-token moves at char level). Its two modes:
 
-- **strict** (default): `legal_ids = tokenizer.encode(game.legal_moves())`,
-  and sampling is restricted to those ids. The model chooses *among* the legal
-  moves; the rules are enforced from outside. The game engine is the source of
+- **strict** (default): sampling is restricted to the legal moves. The model
+  chooses *among* the legal moves; the rules are enforced from outside. The game engine is the source of
   truth, the model only supplies preference.
 - **`--raw`**: sampling runs over the entire vocabulary, mistakes included. If
   the model proposes an illegal token, `play.py` narrates it and recovers:
 
   ```python
-  attempt = sample(None)  # anything in the vocabulary, mistakes included
-  if attempt in game.legal_moves():
+  attempt = sample_unit(model, tokenizer, game.history, device, generator,
+                        temperature=temperature)  # anything in the vocabulary
+  if attempt in legal:
       return attempt
   print(f"  (model proposed '{attempt}' — illegal here; re-sampling among legal moves)")
-  return sample(legal_ids)
+  return sample_legal()
   ```
 
 `--raw` is the educational mode: it shows you what the network alone believes,
@@ -190,7 +193,8 @@ whole game state is just the move list.
 
 The `p` command is the most instructive: `show_distribution()` renders the
 top candidates as a bar chart, annotating each token as `legal move`,
-`ILLEGAL move`, `result token`, or `special token`:
+`ILLEGAL move`, `result token`, or `special token` (and, for the char tokenizer,
+`starts a legal move`, `move character`, `result character`):
 
 ```
   model's next-token distribution:
@@ -203,9 +207,9 @@ Watch it mid-game: probability mass sits almost entirely on legal moves, and
 after a winning move it jumps to the correct result token. You are looking
 directly at what the model knows.
 
-When the game ends, the referee footer runs `referee_verdict()` — one more
-`next_token_logits()` call on the finished move history, argmax over the whole
-vocabulary:
+When the game ends, the referee footer runs `referee_verdict()` — a
+`greedy_unit()` call on the finished move history (argmax over the whole
+vocabulary, once per token of the result unit):
 
 ```
 (model as referee predicts: #X, actual result token: #X)

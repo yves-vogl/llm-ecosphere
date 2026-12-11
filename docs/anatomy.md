@@ -199,8 +199,8 @@ embeddings ever replaces `x`; everything only adds to it.
 The pattern `x = x + sublayer(x)`, written twice in `Block.forward`:
 
 ```python
-def forward(self, x, record_attn=False):
-    x = x + self.attn(self.ln_1(x), record_attn=record_attn)
+def forward(self, x, record_attn=False, kv_cache=None):
+    x = x + self.attn(self.ln_1(x), record_attn=record_attn, kv_cache=kv_cache)
     x = x + self.mlp(self.ln_2(x))
     return x
 ```
@@ -461,8 +461,9 @@ the next block (or, after the last block, into the final LayerNorm).
 ```python
 h=nn.ModuleList(Block(config) for _ in range(config.n_layer)),
 ...
-for block in self.transformer.h:
-    x = block(x, record_attn=record_attn)
+for i, block in enumerate(self.transformer.h):
+    x = block(x, record_attn=record_attn,
+              kv_cache=None if kv_caches is None else kv_caches[i])
 ```
 
 `n_layer` is 4 by default. Each layer gives the residual stream one more
@@ -545,7 +546,7 @@ if temperature <= 0:
 else:
     logits = logits / temperature
     probs = F.softmax(logits, dim=-1)
-    next_id = torch.multinomial(probs, num_samples=1, generator=generator)
+    next_id = torch.multinomial(probs.cpu(), num_samples=1, generator=generator).to(idx.device)
 ```
 
 **What it does.** For `<bos> B1 A1 B2`, `GPT.forward` with `targets=None`
@@ -595,7 +596,7 @@ holds here.
 
 The three notes below name real components production-scale models add
 that this dense, single-path model does not. Each is marked explicitly —
-these are deliberate simplifications, not omissions, so the ~300 lines of
+these are deliberate simplifications, not omissions, so the ~380 lines of
 `minillm/model.py` stay readable end to end.
 
 !!! note "Not in this miniature: Mixture-of-Experts and the router"
@@ -620,25 +621,26 @@ these are deliberate simplifications, not omissions, so the ~300 lines of
     add: humans rank candidate outputs, a reward model learns those
     preferences, and the base model is optimized with reinforcement
     learning to produce outputs the reward model scores highly, rather
-    than merely imitating a fixed dataset. Nothing in this repository's
-    training loop implements a reward model or an RL update rule.
-    Exercise 10 in [08 — Exercises](08-exercises.md) sketches a self-play
-    REINFORCE stage on the finetuned checkpoint as a "what's missing"
-    exercise — not something the codebase runs.
+    than merely imitating a fixed dataset. `train.py` has no reward model
+    or RL update, but `minillm/rl.py` adds a REINFORCE self-play stage on
+    the pretrained checkpoint with an exact engine reward ([RL gambler
+    lab](rl-gambler.md)). There is no *learned* reward model and no human
+    preference data.
 
-!!! note "Not in this miniature: the KV cache"
+!!! note "Opt-in in this miniature: the KV cache"
     A KV cache is an inference-speed optimization, not an architectural
     component — it changes how cheaply the model computes, not what it
-    computes. `GPT.generate()` recomputes the *entire* forward pass, all
-    positions, on every generated token (see
-    [06 — Inference](06-inference.md)). Production systems instead cache
+    computes. By default `GPT.generate()` recomputes the *entire* forward
+    pass, all positions, on every generated token (see
+    [06 — Inference](06-inference.md)); `generate(use_cache=True)` switches
+    to a KV cache (exercise 5, [lab report](kv-cache.md)). Production systems instead cache
     each position's key and value vectors once computed, so generating
     token `T+1` needs only one new query against the cached keys and
     values, instead of recomputing every position's K and V again —
     `O(T)` work per step back down to roughly `O(1)`. At `block_size = 16`
     the difference is microseconds, so `minillm/model.py`'s docstring
-    calls the attention "naive... no FlashAttention, no KV cache" on
-    purpose. Implementing one is Exercise 5 in
+    calls the attention "the naive, readable one (no FlashAttention)".
+    Implementing the cache is Exercise 5 in
     [08 — Exercises](08-exercises.md).
 
 ## Your turn: the five knobs in config.py
@@ -673,9 +675,7 @@ result.
 
 ## Where to go next
 
-This page named every part and pointed at the exact code; it deliberately
-did not re-derive the math or the initialization tricks behind any of it.
-For that:
+For the math and the initialization tricks:
 
 - **[04 — The Transformer, spelled out](04-model.md)** — the rigorous
   version: why `1/sqrt(hs)` scaling matters numerically, the

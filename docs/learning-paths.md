@@ -40,9 +40,8 @@ want to run or modify code.
 **Hands-on anchor:** `make play`. Nothing explains "the model never sees a
 board, only the move sequence" like playing it and watching it predict a
 sane-looking next move purely from text. If `p` (show probabilities) is
-available, use it — watching probability mass concentrate on legal moves,
-then jump onto the correct result token the instant a game ends, is the
-single most convincing five minutes in the repo.
+available, use it: probability mass concentrates on legal moves, then jumps onto the
+correct result token the instant a game ends.
 
 **Honest time estimate:** 60–90 minutes of reading (skimming past code),
 plus 15–20 minutes playing a few games. Call it two hours to leave with a
@@ -158,14 +157,14 @@ parts.
   If a live run glitches, stalls, or a laptop is slower than expected, you
   can fall back to the pre-baked results without derailing the session.
 - **But the live run is the default plan, not a fallback:** `make data`
-  is seconds, `make pretrain` is a few minutes (2–5 depending on the
+  is seconds, `make pretrain` is a few minutes (depending on the
   machine — efficiency-core laptops and anything else running land at
   the high end; a dry run measured ~6 CPU-minutes on Apple silicon), and
-  `make finetune` one to two minutes — still live-demo length, but do
+  `make finetune` a few minutes as well — still live-demo length, but do
   the dry run on the actual presentation machine beforehand rather than
   trusting these numbers. Training is seeded, so the numbers on screen
-  will land exactly on the ones quoted throughout the docs (a dry run
-  reproduced the full eval table digit for digit).
+  will land close to the ones quoted throughout the docs (a dry run on
+  the same machine reproduced the full eval table digit for digit).
 
 ### Session arc
 
@@ -207,7 +206,7 @@ open `runs/pretrain/log.csv` and read the arc straight off the numbers:
 validation loss starts at 2.815 (essentially the 15-token clueless baseline
 of ln 15 ≈ 2.708), and ends at 0.764, with the best checkpoint saved at step
 1700 (loss 0.7506) — the model that ships is not the last one trained. Then
-run `make finetune` live (~1 min); its log starts already at val loss 0.622,
+run `make finetune` live (a few minutes); its log starts already at val loss 0.622,
 inherited competence from the pretrained checkpoint.
 
 *Discussion:* Why does pretraining on *all* games not teach the model to
@@ -260,8 +259,8 @@ look easy that is genuinely hard at scale?
 **"Is this how ChatGPT actually works?"** Same architecture family
 (decoder-only Transformer), same two training stages in miniature
 (pretraining, then SFT-style finetuning with loss masking) — minus RLHF and
-minus about eight orders of magnitude of scale. [Exercise 10](08-exercises.md#10-an-rl-stage-reinforce-self-play-after-sft--a-weekend)
-sketches what an RL stage on top would look like, and is explicit that this
+minus about five to six orders of magnitude of scale. [`minillm/rl.py`](rl-gambler.md)
+implements an RL stage on top, and is explicit that this
 repo's version is the easy case: a perfect, engine-based reward function,
 which real RLHF pipelines don't have.
 

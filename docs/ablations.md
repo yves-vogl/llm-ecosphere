@@ -14,7 +14,7 @@ recipe and measured with the standard eval:
 ```bash
 .venv/bin/python -m minillm.train --stage pretrain --n-layer 1 --out-dir runs/exp-ablate-1layer
 .venv/bin/python -m minillm.train --stage pretrain --n-head 1  --out-dir runs/exp-ablate-1head
-# ablation 3 has no flag, by design - a two-line edit in minillm/model.py:
+# ablation 3 has no flag, by design - a one-line edit in minillm/model.py:
 #   x = self.transformer.drop(tok_emb + pos_emb)   ->   ...drop(tok_emb)
 .venv/bin/python -m minillm.train --stage pretrain --out-dir runs/exp-ablate-nopos
 .venv/bin/python -m minillm.evaluate --ckpt runs/exp-ablate-<name>/model.pt --out ...

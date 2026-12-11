@@ -26,10 +26,10 @@ what separates them:
 flowchart LR
     B["<b>base</b><br/>pretrain<br/>weak, average<br/>legal but aimless"]
     G["<b>gambler</b><br/>finetune --objective gambler<br/>aggressive, sharp<br/>exploitable"]
-    E["<b>expert</b><br/>finetune<br/>careful, exact<br/>unbeatable"]
+    E["<b>expert</b><br/>finetune<br/>careful, exact<br/>near-optimal"]
     B -.->|"finetune on<br/>solver-optimal play"| E
     B -.->|"finetune on<br/>whoever won"| G
-    G -.->|"missing: opponent<br/>modelling (RL self-play)"| E
+    G -.->|"RL self-play<br/>(rl.py)"| E
 
     style B fill:#888,stroke:#555,color:#fff
     style G fill:#c0392b,stroke:#822,color:#fff
@@ -38,14 +38,13 @@ flowchart LR
 
 Base sits at the weak end because it never optimizes for winning at all
 — it only imitates the *average* game. Expert sits at the strong end
-because it imitates a perfect player and inherits the guarantee that
-comes with that: against a perfect opponent, the worst it can do is
-draw. Gambler is the interesting middle case, and the one this page
+because it imitates a perfect player and inherits that player's ceiling:
+against a perfect opponent, the *best* it can do is draw. Gambler is the interesting middle case, and the one this page
 spends the most words on: it is *more aggressive* than base but, despite
 that aggression, **not** a dominant winner, and it is decisively
 *more* exploitable than expert. Getting from "aggressive" to "aggressive
-*and* unbeatable" is not a bigger finetuning dataset — it is a different
-training stage entirely (RL self-play, exercise 10 below).
+*and* near-optimal" is not a bigger finetuning dataset — it is a different
+training stage entirely (RL self-play: [rl-gambler.md](rl-gambler.md)).
 
 ## Base — the rule-learner
 
@@ -98,7 +97,7 @@ python -m minillm.arena --model runs/pretrain/model.pt --vs solver
 python -m minillm.arena --model runs/pretrain/model.pt --vs human
 ```
 
-## Expert — the unbeatable one
+## Expert — the near-optimal one
 
 **Trains on:** `data/expert_games.jsonl`, 334 games in which the solver
 (negamax, exact) plays one side, with the loss masked so only the
@@ -192,10 +191,10 @@ imitation learning over a fixed corpus produces, no matter which slice
 of the corpus you imitate. It requires the model to react to what the
 *opponent* actually does, which means practicing against an opponent
 during training rather than a curated transcript after the fact. That is
-reinforcement learning, specifically the self-play stage this repo
-deliberately stops short of — sketched as exercise 10 in
-[08 — Exercises](08-exercises.md#10-an-rl-stage-reinforce-self-play-after-sft--a-weekend).
-An RL loop that rewards outcomes against an improving opponent, rather
+reinforcement learning, specifically the self-play stage implemented in
+`minillm/rl.py` (`make model-rl-gambler`) and measured in the
+[RL gambler lab report](rl-gambler.md): 87.75% wins vs random, at the price
+of collapsed free-running legality. An RL loop that rewards outcomes against an improving opponent, rather
 than imitating a fixed set of winning transcripts, is the missing piece
 between "aggressive" and "aggressive and dominant."
 
@@ -248,13 +247,6 @@ that model's checkpoint.
 | clean free-running self-play | 98.0% | 90.5% | 97.5% |
 | solver-optimal move rate | 70.3% | **86.5%** | 78.3% |
 
-Read the middle two rows together, not separately: expert's 39% loss
-rate against the solver and gambler's 70% are the whole story of
-"careful" vs "exploitable" in one comparison. Read the top numeric row
-against that: gambler's 63.0% vs random sits *between* base's 41.8% and
-expert's 79.3%, not above expert's — aggression bought it more wins than
-doing nothing, but not more wins than genuine care.
-
 ## The char-tokenizer variants
 
 Everything above uses the move-level tokenizer. Swapping in the
@@ -278,14 +270,10 @@ legality instead of hurting it, and why the vs-solver gap is the one
 result in that table you can trust at face value — is
 [09 — Lab report: the character-level tokenizer](09-char-tokenizer-lab.md).
 
-**A char-level gambler does not exist yet.** Nothing prevents training
-one — `python -m minillm.train --stage finetune --objective gambler
---tokenizer char --init-from <a char pretrain checkpoint>` is a valid
-command today — but no one has run it, so this page will not put numbers
-next to it. It belongs on the same list as the RL self-play stage above:
-a natural next experiment, not a result. If you train it, `make test`
-and this page's move-level table are the pattern to follow when
-reporting it honestly.
+**A char-level gambler ships in the zoo** (`gambler-char.pt`, with its
+`gambler-char-eval.json`); it is built the same way as the move-level one
+(`python -m minillm.train --stage finetune --objective gambler --init-from
+<char pretrain ckpt>`). Numbers: see the release's eval JSON.
 
 ## See also
 

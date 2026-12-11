@@ -1,8 +1,8 @@
 # 10 — Why GPUs? The hardware under the pipeline
 
 Everything in this repo runs on a plain CPU, on purpose: `make pretrain`
-finishes 3,000 optimizer steps on a ~0.8M-parameter model in about two
-minutes, and `minillm/utils.py` even *defaults* to CPU with a comment
+finishes 3,000 optimizer steps on a ~0.8M-parameter model in a few
+minutes on a laptop, and `minillm/utils.py` even *defaults* to CPU with a comment
 explaining why. Real LLMs run the same code shape you read in
 [04 — The model](04-model.md) — the exact same matmuls, softmaxes and
 residual additions — at five to six orders of magnitude larger scale. The
@@ -30,8 +30,8 @@ forward pass, 4 for the backward. Our pretraining run processes about
 ```
 
 A modern CPU core sustains on the order of tens of GFLOP/s on dense linear
-algebra, which predicts a couple of minutes — and indeed the run takes
-about two. Now the same arithmetic for GPT-3 (175B parameters, ~300B
+algebra, which predicts a couple of minutes — which is the right order
+of magnitude for the actual run. Now the same arithmetic for GPT-3 (175B parameters, ~300B
 training tokens) gives ≈ 3 × 10²³ FLOPs: **about thirty billion of our
 pretraining runs**. On this laptop's CPU that is geological time. That
 factor — not any change in the code — is why the field runs on GPUs.
@@ -95,9 +95,9 @@ between hours and weeks, and at frontier scale the question is not one GPU
 but tens of thousands, connected by dedicated interconnects and coordinated
 with data-, tensor- and pipeline-parallelism.
 
-You can measure the small-model effect yourself — every model-touching
-entry point in this repo takes `--device` (only `minillm.dataset` has none:
-enumeration is solver work, and the solver is CPU-shaped):
+You can measure the small-model effect yourself — every model-training/inference
+entry point takes `--device` (`minillm.dataset` and `minillm.baseline_lookup`
+do not: enumeration and a hash map are CPU-shaped work):
 
 ```bash
 time .venv/bin/python -m minillm.train --stage pretrain --out-dir runs/exp-device-cpu
@@ -165,14 +165,7 @@ mean this.
 
 ## Where this leaves the lab
 
-Nothing in llm-ecosphere needs a GPU — that is a feature. Every experiment in
-[08 — Exercises](08-exercises.md) retrains in minutes on a CPU, so "just
-try it" stays a valid research strategy, which at real scale it never is.
-But every concept this chapter introduced has a handle in this repo you can
-touch: the matmuls of `model.py` are the FLOPs, `pick_device` is the
-deployment seam, the naive attention is the kernel-engineering target, and
-exercise 5's KV cache is the memory-bandwidth story in miniature.
+Nothing in llm-ecosphere needs a GPU — that is a feature.
 
 Next: [09 — the character-tokenizer lab](09-char-tokenizer-lab.md) if you
-have not read it yet, or back to [00 — Overview](00-overview.md), which
-reads differently once you know what the hardware is doing.
+have not read it yet, or back to [00 — Overview](00-overview.md).

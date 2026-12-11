@@ -3,7 +3,7 @@
 Everything before this chapter was setup: a solved game, two corpora, a
 15-token vocabulary, and a 797,312-parameter GPT that so far contains only
 random numbers. This chapter is where those numbers change. The file to read
-alongside is `minillm/train.py` — the whole loop is ~220 lines, and every one
+alongside is `minillm/train.py` — the whole file is ~280 lines, and every one
 of them corresponds to something a frontier-model training run also does.
 
 Two stages, selected with `--stage`:
@@ -104,7 +104,7 @@ uncertain as if it were choosing uniformly among *this many* options."
 | 0.7506 (pretrain best val) | 2.12 | ~2.1 effective choices per token |
 | 0.4771 (finetune best val) | 1.61 | ~1.6 effective choices per token |
 
-Perplexity ~2.1 after pretraining is remarkably close to the floor: a typical
+Perplexity ~2.1 after pretraining is close to the floor: a typical
 mid-game position has 2–3 legal columns, and the corpus plays all of them.
 The model cannot know *which* branch this particular training game takes —
 nobody could.
@@ -255,12 +255,12 @@ splits. Two details matter:
    best point (and in finetuning it very much does), but `runs/<stage>/model.pt`
    never gets worse.
 
-This second detail is a free, brutally effective form of early stopping, and
+This second detail is a free form of early stopping, and
 the finetune log below is the demonstration of why it exists.
 
 ## The finetune stage
 
-`--stage finetune` changes four things and nothing else:
+`--stage finetune` changes four things (plus the optional `--objective gambler` below) and nothing else:
 
 1. **Initialization.** Instead of fresh weights, the model is loaded from
    `runs/pretrain/model.pt` (override with `--init-from`). Architecture flags
@@ -271,8 +271,8 @@ the finetune log below is the demonstration of why it exists.
 2. **Data.** 334 expert games where the solver plays one side perfectly
    against every possible opponent reply (`data/meta.json`:
    `"n_expert_games": 334`).
-3. **Masked loss.** `expert_only = args.stage == "finetune"` flows into
-   `build_tensors`, which leaves the target at `-1` for every *opponent* move
+3. **Masked loss.** `expert_only = args.stage == "finetune" and not is_gambler` (the default
+   `--objective expert`) flows into `build_tensors`, which leaves the target at `-1` for every *opponent* move
    — `cross_entropy(..., ignore_index=-1)` then skips those positions
    entirely. The model still *reads* opponent moves as context (they are in
    `x`), it just is not trained to *produce* them. Only the solver's moves are
@@ -367,6 +367,8 @@ All flags, with defaults:
 | `--seed` | 1337 | RNG seed for batching/dropout |
 | `--device` | `cpu` | `cpu` / `mps` / `cuda` / `auto` (CPU is fine at this size) |
 | `--init-from` | — | finetune-only; defaults to `runs/pretrain/model.pt` |
+| `--objective` | `expert` | finetune only: `expert` (imitate solver) or `gambler` (imitate winners of decisive games) |
+| `--tokenizer` | `move` | pretrain only: `move` or `char`; finetune inherits it from the checkpoint (char needs `--block-size` >= 21, the docs use 24) |
 | `--n-layer` / `--n-head` / `--n-embd` / `--block-size` / `--dropout` | 4 / 4 / 128 / 16 / 0.1 | architecture (pretrain only; finetune inherits the checkpoint's) |
 
 One detail worth noting from the loop itself: batches are drawn with

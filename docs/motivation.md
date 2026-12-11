@@ -135,9 +135,9 @@ is precisely what makes it inspectable rather than merely described.
 
 It is also not exhaustive, and the docs are explicit about where it stops:
 there is no mixture-of-experts router — one dense stack of layers handles
-every input, there is nothing to route between. And there is no RLHF stage;
-the pipeline ends at supervised finetuning, with a reinforcement-learning
-self-play stage left as an exercise rather than something the code runs.
+every input, there is nothing to route between. And there is no RLHF stage with a
+learned reward model; the only RL here is a REINFORCE self-play stage
+(`minillm/rl.py`) whose reward is the exact game engine.
 Naming these gaps matters more than papering over them — the value of this
 repo is that every claim it makes is checkable, and a claim to completeness
 that were not checkable would undermine that on the first page.
@@ -153,7 +153,7 @@ available to anyone: a single training run costs more than most research
 budgets, and "just try it" is not a sentence you get to say. At this scale
 it is the whole method. Retrain with one layer removed. Cut the embedding
 dimension in half. Swap the move-level tokenizer for the character-level one
-built in the exercises and watch the sequence length triple. Every one of
+built in the exercises and watch the sequence length nearly double. Every one of
 those experiments finishes in minutes on a laptop CPU, against a ground
 truth that will tell you, honestly, whether you helped or hurt.
 

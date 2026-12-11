@@ -3,7 +3,7 @@
 > Companion to issue #35 and the SFT gambler
 > (`train.py --objective gambler`, docs/05). Read that one first: it
 > shows that *imitating winners* produces an aggressive-but-exploitable
-> player that still loses only 63% of the time to random — worse than
+> player that still wins only 63% of the time against random — worse than
 > the expert's 79.3%. This report asks the obvious follow-up: what if,
 > instead of imitating whoever happened to win a pre-generated corpus,
 > the model directly *optimizes* for winning?
@@ -53,8 +53,8 @@ and turns it into a win-seeking policy with no dataset at all:
 `logpi(move | state)` in that formula is `legal_move_logprobs`'s score
 for the sampled action: the log-probability *after* renormalizing over
 just the legal moves available at that state, `logprobs[idx] -
-logsumexp(logprobs)` — not the raw `log_softmax` over the full 12/13-token
-vocabulary. That distinction is not cosmetic. The first working version
+logsumexp(logprobs)` — not the raw `log_softmax` over the full 15-token
+vocabulary (13 at char level). That distinction is not cosmetic. The first working version
 of this scorer normalized over the *full* vocabulary, which silently
 credits (or blames) the model for probability mass it never actually
 controlled — the action was already sampled from the legal subset
@@ -63,8 +63,10 @@ mismatch before these results were trusted; the model below was
 retrained from scratch on the corrected gradient, and — as the
 alignment-tax section further down shows — the correction mattered.
 
-Training: `python -m minillm.rl --iters 80 --games-per-iter 40` — 3,200
-games, well under a minute of wall clock on CPU. Win rate against random
+Training: `python -m minillm.rl --iters 80 --games-per-iter 40 --lr 5e-4` — 3,200
+games, a few minutes on a laptop CPU. (`make model-rl-gambler` uses the
+defaults, 60 iterations at lr 3e-4, and therefore produces a different
+checkpoint.) Win rate against random
 climbed steadily and noisily (REINFORCE has no value function, so
 variance stays visible iteration to iteration) from ~50% at iteration 0
 to a stable 80–90% band by iteration 60, printed live as
@@ -186,26 +188,8 @@ distribution* is the one that matters at eval time — self-play against
 the actual opponent it's being scored against — so its "coarse" signal
 still out-performs SFT's "coarse but off-distribution" one.
 
-**The one real cost has its own section above, not a footnote here.**
-See "The alignment tax, measured": free-running legality collapsed to a
-0.0% clean-game rate while every win-rate number in this report stayed
-completely trustworthy, because match play never leaves the legal-move
-ranking. It is the central finding of this report, not a caveat — a
-small, exactly-measured instance of reward optimization degrading a
-capability the reward never mentioned.
-
 ## Honest summary
 
-- **The headline finding**: pure win-rate optimization collapsed
-  free-running legality to a 0.0% clean-game rate (teacher-forced
-  argmax-legal fell to 58.3%) — because the REINFORCE score only ever
-  ranks legal moves against each other and never touches the raw,
-  unconstrained token distribution. A small, exactly-measured instance
-  of the alignment tax: optimizing a reward silently degrades a
-  capability the reward never mentioned. The fix would be a
-  legality-preserving term — a KL penalty to the pretrained policy, or
-  mixed-in SFT/legality batches — the same idea real RLHF uses to stay
-  on-distribution.
 - Hypothesis confirmed: constrained to legal moves — the way
   `evaluate.py` and the arena actually use it — the RL-gambler is the
   strongest-vs-random checkpoint in the lab (87.75%), beating both SFT
@@ -216,8 +200,3 @@ capability the reward never mentioned.
   axes. The win-maximiser vs. draw-seeker trade-off the hypothesis
   predicted is real, but it sits between *expert* and *RL-gambler*, not
   between *SFT-gambler* and *RL-gambler*.
-- A note on trust: an adversarial review caught the policy-gradient
-  normalization bug (log-prob scored over the full vocabulary instead
-  of the legal-move set the action was sampled from) before these
-  numbers were trusted — measure, then verify, before you believe a
-  result.

@@ -63,9 +63,9 @@ Everything runs on plain CPU.
 make setup      # create .venv and install torch + pytest
 make test       # run the unit test suite
 make data       # enumerate every game        (seconds)
-make pretrain   # learn the rules             (minutes on CPU)
-make finetune   # learn to play well          (~2 min CPU)
-make eval       # measure what it learned     (seconds)
+make pretrain   # learn the rules             (a few minutes on a laptop CPU)
+make finetune   # learn to play well          (a few minutes on a laptop CPU)
+make eval       # measure what it learned     (seconds to a minute or two)
 make play       # play against it!
 ```
 
@@ -91,7 +91,12 @@ python3.12 -m venv .venv
 ## Results
 
 Measured with `python -m minillm.evaluate` (see `runs/eval_pretrain.json`
-and `runs/eval.json`; your numbers will match closely — training is seeded):
+and `runs/eval.json`). Training is seeded but not bit-reproducible across
+platforms and torch versions, so expect your numbers to differ somewhat. For
+example, the model zoo that CI trained for v0.2.0 reaches 76.5% draws against
+the solver, where this table shows 61.0%. Which differences are noise and
+which are real is worked out in the
+[multi-seed section](docs/09-char-tokenizer-lab.md#multi-seed-which-of-these-numbers-survive-a-reseed):
 
 | Metric                                   | after pretraining | after finetuning |
 | ---------------------------------------- | ----------------: | ---------------: |
@@ -145,6 +150,10 @@ minillm/
   sample.py      free-running generation + transcript verification
   evaluate.py    behavioural metrics
   play.py        interactive play
+  arena.py       one harness: model vs human / random / solver / another model
+  rl.py          REINFORCE self-play "RL gambler" (exercise 10)
+  baseline_lookup.py  no-learning lookup-table baseline (exercise 7)
+  plot_loss.py   train/val loss curves from log.csv as SVG (exercise 6; needs matplotlib)
   inspect_attention.py  print attention heads
   utils.py       device, seeding, checkpoint loading
 tests/           the test suite: rules, solver, tokenizers, masking, causality, arena

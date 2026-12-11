@@ -3,8 +3,8 @@
 The fastest way to understand a system is to perturb it and observe what
 changes. That is normally bad advice for a language model — a real
 pretraining run costs months of GPU time, so nobody "just tries" flipping a
-knob to see what happens. This repo is different: `make pretrain` finishes
-in about 2 minutes on a laptop CPU and `make finetune` in about 1 (see the
+knob to see what happens. This repo is different: `make pretrain` and
+`make finetune` each take a few minutes on a laptop CPU (see the
 README's quickstart), and every claim about what the model
 learned has a ground-truth answer via the exact solver. That combination —
 cheap to rebuild, cheap to verify — makes "change it and measure it" a
@@ -41,7 +41,7 @@ pretrained starting point — only *what the model is taught to imitate*
 changes. `minillm/train.py` supports two finetuning objectives:
 
 - **`expert`** (the default) — imitates the solver's optimal moves, with the
-  opponent's moves masked out of the loss. Minimax-optimal, unbeatable.
+  opponent's moves masked out of the loss. Minimax-optimal, near-optimal in practice.
 - **`gambler`** — imitates the *winning* side of decisive games from the
   full enumeration (draws dropped), with the *losing* side's moves masked
   out instead. This imitates whoever happened to win — aggressive,
@@ -50,7 +50,7 @@ changes. `minillm/train.py` supports two finetuning objectives:
 ### The change and the rebuild
 
 ```bash
-make finetune         # the expert objective — ~1 min CPU
+make finetune         # the expert objective — a few minutes on a laptop CPU
 make model-gambler     # the gambler objective — writes runs/exp-gambler-move
 ```
 

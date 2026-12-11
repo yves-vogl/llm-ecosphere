@@ -47,12 +47,12 @@ solver still provides ground truth; sampling only replaces the *corpus*),
 wired into the dataset CLI:
 
 ```bash
-.venv/bin/python -m minillm.dataset --out data --sample 20000
+.venv/bin/python -m minillm.dataset --out data-4x4 --sample 20000
 .venv/bin/python -m minillm.train --stage pretrain --block-size 20 \
-    --out-dir runs/exp-4x4-pretrain
-.venv/bin/python -m minillm.train --stage finetune \
+    --data-dir data-4x4 --out-dir runs/exp-4x4-pretrain
+.venv/bin/python -m minillm.train --stage finetune --data-dir data-4x4 \
     --init-from runs/exp-4x4-pretrain/model.pt --out-dir runs/exp-4x4-finetune
-.venv/bin/python -m minillm.evaluate --ckpt runs/exp-4x4-<stage>/model.pt --out ...
+.venv/bin/python -m minillm.evaluate --ckpt runs/exp-4x4-<stage>/model.pt --data-dir data-4x4 --out ...
 ```
 
 20,000 rollouts produced **15,408 unique complete games** (8,957 X wins,
@@ -154,10 +154,10 @@ not with a bigger model but with a barely bigger *world*.
 ```bash
 # 1. the two-constant flip in minillm/game.py (diff above)
 # 2. sampled corpora + the pipeline:
-.venv/bin/python -m minillm.dataset --out data --sample 20000
-.venv/bin/python -m minillm.train --stage pretrain --block-size 20 --out-dir runs/exp-4x4-pretrain
-.venv/bin/python -m minillm.train --stage finetune --init-from runs/exp-4x4-pretrain/model.pt --out-dir runs/exp-4x4-finetune
-.venv/bin/python -m minillm.evaluate --ckpt runs/exp-4x4-finetune/model.pt
+.venv/bin/python -m minillm.dataset --out data-4x4 --sample 20000
+.venv/bin/python -m minillm.train --stage pretrain --block-size 20 --data-dir data-4x4 --out-dir runs/exp-4x4-pretrain
+.venv/bin/python -m minillm.train --stage finetune --data-dir data-4x4 --init-from runs/exp-4x4-pretrain/model.pt --out-dir runs/exp-4x4-finetune
+.venv/bin/python -m minillm.evaluate --ckpt runs/exp-4x4-finetune/model.pt --data-dir data-4x4
 git checkout minillm/game.py       # back to the shipped 3x3
 make test                          # the suite pins the 3x3 world
 ```
