@@ -10,7 +10,10 @@ name: Model zoo
 # Triggers on a version tag, or on demand against an existing tag. Uploads
 # via the gh CLI rather than a third-party action, to keep the workflow
 # dependency surface minimal (consistent with the repo's supply-chain
-# posture).
+# posture). The one extra action is GitHub's own actions/attest, which
+# signs a SLSA build-provenance attestation for every uploaded asset, so a
+# downloader can check with `gh attestation verify` that a file was built
+# by this workflow from the tagged commit.
 
 on:
   push:
@@ -33,7 +36,9 @@ jobs:
     # letting a hang burn the default 6h cap.
     timeout-minutes: 90
     permissions:
-      contents: write  # required to create/update the Release and upload assets
+      contents: write      # required to create/update the Release and upload assets
+      id-token: write      # actions/attest: OIDC token for the Sigstore signing certificate
+      attestations: write  # actions/attest: persist the attestation on the repository
     steps:
       - name: Resolve and validate the target tag
         id: tag
@@ -108,6 +113,16 @@ jobs:
             done
           done
           echo "Built zoo:"; ls -la zoo/
+
+      - name: Attest build provenance for the zoo
+        # Runs before the upload, so a failed attestation publishes nothing.
+        # File subjects need no artifact-metadata permission: storage
+        # records only apply to registry pushes from organization repos.
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            zoo/*.pt
+            zoo/*-eval.json
 
       - name: Attach the zoo to the Release
         env:

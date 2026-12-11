@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `models.yml` signs a SLSA build-provenance attestation (`actions/attest`)
+  for every zoo asset before uploading it; check a download with
+  `gh attestation verify <file> --repo yves-vogl/llm-ecosphere`. Applies
+  from the next release on.
+
 ## [0.3.0] — 2026-12-11
 
 Lab exercises 2–9, plus the fixes from the 2026-12 repository review
