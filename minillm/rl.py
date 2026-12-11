@@ -12,10 +12,9 @@ Algorithm — REINFORCE with a baseline:
   1. The learner is a GPT policy initialized from a checkpoint (default
      `runs/pretrain/model.pt`, so it already plays legally). It samples
      ONLY legal moves, using the same chain-rule log-probability math as
-     `utils.legal_move_logprobs` (reimplemented here without the
-     `@torch.no_grad()` decorator — REINFORCE needs gradients through
-     exactly that quantity, which the inference-only helper deliberately
-     forecloses).
+     `utils.legal_move_logprobs_grad` (the grad-enabled implementation
+     shared with the inference-only `utils.legal_move_logprobs`;
+     REINFORCE needs gradients through exactly that quantity).
   2. Each iteration plays a batch of complete games. The learner
      alternates sides (X on even games, O on odd) so it learns to
      both open and respond; the opponent always samples uniformly at
@@ -51,55 +50,11 @@ import torch.nn.functional as F
 from .game import Game, O, X
 from .model import GPT
 from .tokenizer import Tokenizer
-from .utils import (load_model, pick_device, positive_float, positive_int, set_seed,
+from .utils import (legal_move_logprobs_grad, load_model, pick_device,
+                    positive_float, positive_int, set_seed,
                     tokenizer_for_checkpoint)
 
 SIDES = (X, O)
-
-
-# ----------------------------------------------------------------------
-# Grad-enabled move log-probabilities
-# ----------------------------------------------------------------------
-def logits_for_ids(model: GPT, ids: list[int], device: torch.device) -> torch.Tensor:
-    """Grad-enabled counterpart of utils.logits_for_ids (that one is
-    @torch.no_grad() and would sever the graph we need for REINFORCE)."""
-    x = torch.tensor([ids], dtype=torch.long, device=device)
-    logits, _ = model(x)
-    return logits[0, -1]
-
-
-def legal_move_logprobs(
-    model: GPT,
-    tokenizer: Tokenizer,
-    moves: list[str],
-    legal_moves: list[str],
-    device: torch.device,
-) -> torch.Tensor:
-    """log p(move | history) for each legal move, gradient-attached.
-
-    Identical chain-rule math to `utils.legal_move_logprobs` (a move may
-    span several tokens; its log-prob is the sum of its tokens'
-    conditional log-probs, with per-prefix caching so moves sharing a
-    prefix share the forward pass) — the only difference is the absence
-    of `@torch.no_grad()`, which utils' version carries because it is
-    used purely for inference/evaluation.
-    """
-    base = tuple(tokenizer.encode_prompt(list(moves)))
-    cache: dict[tuple[int, ...], torch.Tensor] = {}
-
-    def logprobs_after(prefix: tuple[int, ...]) -> torch.Tensor:
-        if prefix not in cache:
-            cache[prefix] = F.log_softmax(logits_for_ids(model, list(prefix), device), dim=-1)
-        return cache[prefix]
-
-    scores = []
-    for move in legal_moves:
-        prefix, logp = base, torch.zeros((), device=device)
-        for token_id in tokenizer.encode_move(move):
-            logp = logp + logprobs_after(prefix)[token_id]
-            prefix = prefix + (token_id,)
-        scores.append(logp)
-    return torch.stack(scores)
 
 
 # ----------------------------------------------------------------------
@@ -137,7 +92,7 @@ def play_episode(
     generator: torch.Generator,
 ) -> tuple[list[MoveRecord], float]:
     """Play one complete game: `learner_side` samples from the policy
-    (legal moves only, via `legal_move_logprobs`), the other side plays
+    (legal moves only, via `utils.legal_move_logprobs_grad`), the other side plays
     uniformly at random. Returns (learner's MoveRecords, game_return).
 
     Only positions where the learner is to move produce a MoveRecord —
@@ -149,7 +104,7 @@ def play_episode(
     while not game.is_over():
         legal = game.legal_moves()
         if game.to_move == learner_side:
-            logprobs = legal_move_logprobs(model, tokenizer, game.history, legal, device)
+            logprobs = legal_move_logprobs_grad(model, tokenizer, game.history, legal, device)
             # Sample from the legal-renormalized distribution. softmax over the
             # legal-move log-probs is the numerically stable form of
             # exp()/sum() and cannot divide by ~0; .cpu() keeps multinomial's

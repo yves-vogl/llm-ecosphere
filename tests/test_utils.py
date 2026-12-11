@@ -13,8 +13,9 @@ from minillm.config import ModelConfig
 from minillm.game import Game
 from minillm.model import GPT
 from minillm.tokenizer import CharTokenizer, Tokenizer
-from minillm.utils import (greedy_unit, legal_move_logprobs, logits_for_ids,
-                           next_token_logits, non_negative_int, positive_float,
+from minillm.utils import (greedy_unit, legal_move_logprobs,
+                           legal_move_logprobs_grad, logits_for_ids,
+                           logits_for_ids_grad, next_token_logits, non_negative_int, positive_float,
                            positive_int, sample_unit, tokenizer_for_checkpoint)
 
 CPU = torch.device("cpu")
@@ -122,3 +123,32 @@ def test_positive_float_accepts_and_rejects():
     for bad in ("0", "-0.1", "nan", "inf", "x"):
         with pytest.raises(argparse.ArgumentTypeError):
             positive_float(bad)
+
+
+# ----------------------------------------------------------------------
+# no_grad wrappers vs the shared grad-enabled implementation
+# ----------------------------------------------------------------------
+def test_no_grad_wrappers_return_detached_tensors():
+    tok = Tokenizer()
+    model = tiny_model(tok.vocab_size)
+    game = Game.from_moves(["B1"])
+    legal = game.legal_moves()
+    assert not legal_move_logprobs(model, tok, game.history, legal, CPU).requires_grad
+    assert not logits_for_ids(model, tok.encode_prompt(game.history), CPU).requires_grad
+
+
+def test_grad_versions_require_grad_and_match_the_wrappers():
+    tok = Tokenizer()
+    model = tiny_model(tok.vocab_size)
+    game = Game.from_moves(["B1"])
+    legal = game.legal_moves()
+    ids = tok.encode_prompt(game.history)
+
+    scores = legal_move_logprobs_grad(model, tok, game.history, legal, CPU)
+    assert scores.requires_grad
+    assert torch.equal(scores.detach(),
+                       legal_move_logprobs(model, tok, game.history, legal, CPU))
+
+    logits = logits_for_ids_grad(model, ids, CPU)
+    assert logits.requires_grad
+    assert torch.equal(logits.detach(), logits_for_ids(model, ids, CPU))
