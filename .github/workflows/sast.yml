@@ -48,8 +48,51 @@ jobs:
         # transitive deps with --hash=sha256:... per wheel. Bump Semgrep
         # via Dependabot PR or regenerate manually:
         #   uv pip compile --generate-hashes --python-version 3.12 \
+        #     --override requirements/sast.overrides \
         #     --upgrade -o requirements/sast.txt requirements/sast.in
         run: pip install --require-hashes --no-deps -r requirements/sast.txt
+
+      - name: Verify lockfile honours overrides
+        # requirements/sast.overrides forces patched versions of transitive
+        # deps that semgrep still pins to vulnerable releases. Dependabot
+        # regenerates sast.txt with plain pip-compile, which knows nothing
+        # about uv overrides and would silently resolve back to the
+        # vulnerable pins. This step turns that into a red check: regenerate
+        # with the command above, or drop the override line once semgrep
+        # itself requires a patched version.
+        run: |
+          python - <<'PY'
+          import re
+          import sys
+
+          from packaging.requirements import Requirement
+          from packaging.utils import canonicalize_name
+
+          pins = {}
+          with open("requirements/sast.txt", encoding="utf-8") as fh:
+              for line in fh:
+                  m = re.match(r"^([A-Za-z0-9._-]+)==([^\s\\]+)", line)
+                  if m:
+                      pins[canonicalize_name(m[1])] = m[2]
+
+          failed = False
+          with open("requirements/sast.overrides", encoding="utf-8") as fh:
+              for raw in fh:
+                  line = raw.split("#", 1)[0].strip()
+                  if not line:
+                      continue
+                  req = Requirement(line)
+                  pinned = pins.get(canonicalize_name(req.name))
+                  if pinned is None:
+                      print(f"::error::{req.name} is overridden but not in requirements/sast.txt; remove the stale override")
+                      failed = True
+                  elif not req.specifier.contains(pinned, prereleases=True):
+                      print(f"::error::requirements/sast.txt pins {req.name}=={pinned}, which violates override '{line}'; regenerate the lockfile with --override requirements/sast.overrides")
+                      failed = True
+                  else:
+                      print(f"OK: {req.name}=={pinned} satisfies '{line}'")
+          sys.exit(1 if failed else 0)
+          PY
 
       - name: Run Semgrep (p/security-audit + p/secrets, ERROR-blocking)
         run: |

@@ -73,6 +73,20 @@ updates:
   # Ignore rules also apply to Dependabot security updates, so a blanket
   # ignore would mute a genuine advisory on a transitive. Transitives are
   # meant to move by re-resolution when a top-level pin bumps.
+  #
+  # Note on requirements/sast.overrides: sast.txt is compiled with
+  # `uv pip compile --override requirements/sast.overrides` to lift
+  # transitives that semgrep pins to vulnerable versions. Dependabot's pip
+  # updater shells out to plain `pip-compile` and rebuilds its flags from the
+  # lockfile content (dependabot-core, python/lib/dependabot/python/
+  # file_updater/pip_compile_file_updater.rb —
+  # `pip_compile_options_from_compiled_file`); it has no notion of overrides,
+  # so a Dependabot semgrep bump re-resolves WITHOUT them. That is caught, not
+  # prevented: the "Verify lockfile honours overrides" step in sast.yml fails
+  # the PR. Regenerate the lockfile on the Dependabot branch with the command
+  # in requirements/sast.in, or delete the override line if the new semgrep
+  # already requires a patched version. The file has no .txt/.in suffix on
+  # purpose, so the fetcher does not parse it as a requirements file.
   - package-ecosystem: pip
     directory: /
     allow:
