@@ -29,11 +29,12 @@ from pathlib import Path
 
 import torch
 
-from .dataset import read_jsonl, split_games
+from .dataset import read_jsonl, split_games, to_gambler_games
 from .game import Game
 from .solver import best_moves
 from .utils import (default_checkpoint, greedy_unit, legal_move_logprobs,
-                    load_model, pick_device, sample_unit, tokenizer_for_checkpoint)
+                    load_model, pick_device, positive_int, sample_unit,
+                    tokenizer_for_checkpoint)
 
 
 def model_move_strict(model, tokenizer, game: Game, device,
@@ -54,8 +55,48 @@ def model_move_strict(model, tokenizer, game: Game, device,
     scores = legal_move_logprobs(model, tokenizer, game.history, legal, device)
     if temperature and temperature > 0.0:
         probs = torch.softmax(scores / temperature, dim=0)
+        # Sample on the CPU: a CPU generator cannot drive a device tensor on mps/cuda.
+        probs = probs.cpu()
         return legal[int(torch.multinomial(probs, 1, generator=generator))]
     return legal[int(scores.argmax())]
+
+
+# ----------------------------------------------------------------------
+# Held-out games
+# ----------------------------------------------------------------------
+def finetune_train_games(ckpt: dict, data_dir: str | Path) -> list[dict]:
+    """The games a FINETUNED checkpoint trained on (its train split).
+
+    Finetuning re-splits a different corpus than pretraining does
+    (expert games, or decisive games for the gambler objective), so
+    games in the all_games validation split can still sit in the
+    finetuning train split. Returns [] for pretrain / rl checkpoints
+    and for checkpoints without a stage.
+    """
+    if ckpt.get("stage") != "finetune":
+        return []
+    data_dir = Path(data_dir)
+    val_frac = ckpt.get("val_frac", 0.1)
+    if ckpt.get("objective", "expert") == "gambler":
+        games = to_gambler_games(read_jsonl(data_dir / "all_games.jsonl"))
+    else:
+        games = read_jsonl(data_dir / "expert_games.jsonl")
+    return split_games(games, val_frac=val_frac)[0]
+
+
+def held_out_games(all_games: list[dict], ckpt: dict,
+                   data_dir: str | Path) -> tuple[list[dict], int]:
+    """Games the checkpoint never trained on, plus how many were dropped.
+
+    Starts from the validation split of ``all_games`` (same fraction
+    training used) and removes every game, matched by its move
+    sequence, that the checkpoint's finetuning stage trained on.
+    Returns ``(games, n_excluded)``.
+    """
+    val_games = split_games(all_games, val_frac=ckpt.get("val_frac", 0.1))[1]
+    seen = {tuple(g["moves"]) for g in finetune_train_games(ckpt, data_dir)}
+    kept = [g for g in val_games if tuple(g["moves"]) not in seen]
+    return kept, len(val_games) - len(kept)
 
 
 # ----------------------------------------------------------------------
@@ -224,10 +265,10 @@ def main() -> None:
                              "samples from the legal-move distribution). Affects "
                              "vs_random / vs_optimal only — the solver-agreement "
                              "'optimal-move rate' always measures the argmax move.")
-    parser.add_argument("--rollout-games", type=int, default=200)
-    parser.add_argument("--games-vs-random", type=int, default=400)
-    parser.add_argument("--games-vs-optimal", type=int, default=200)
-    parser.add_argument("--agreement-rollouts", type=int, default=300)
+    parser.add_argument("--rollout-games", type=positive_int, default=200)
+    parser.add_argument("--games-vs-random", type=positive_int, default=400)
+    parser.add_argument("--games-vs-optimal", type=positive_int, default=200)
+    parser.add_argument("--agreement-rollouts", type=positive_int, default=300)
     parser.add_argument("--out", default=None, help="also write results as JSON")
     args = parser.parse_args()
 
@@ -236,21 +277,28 @@ def main() -> None:
     model, ckpt = load_model(ckpt_path, device)
     tokenizer = tokenizer_for_checkpoint(ckpt)
     # Reuse the val fraction recorded at training time so "held-out"
-    # really means held out, even after a non-default --val-frac run.
-    _, val_games = split_games(read_jsonl(Path(args.data_dir) / "all_games.jsonl"),
-                               val_frac=ckpt.get("val_frac", 0.1))
+    # really means held out, even after a non-default --val-frac run,
+    # and drop games a finetuned checkpoint trained on.
+    val_games, n_excluded = held_out_games(
+        read_jsonl(Path(args.data_dir) / "all_games.jsonl"), ckpt, args.data_dir)
 
+    excluded_note = (f", {n_excluded} finetune-train games excluded from held-out"
+                     if n_excluded else "")
     temp_note = "" if args.temperature <= 0 else f", strength temp {args.temperature:g}"
     print(f"evaluating {ckpt_path} (stage {ckpt.get('stage')}, "
           f"tokenizer {tokenizer.name}, "
-          f"val loss {ckpt.get('val_loss', float('nan')):.4f}{temp_note})\n")
+          f"val loss {ckpt.get('val_loss', float('nan')):.4f}{temp_note}{excluded_note})\n")
+
+    teacher_forced = eval_on_val_games(model, tokenizer, val_games, device)
+    teacher_forced["games"] = len(val_games)
+    teacher_forced["excluded_finetune_train_games"] = n_excluded
 
     results = {
         "checkpoint": str(ckpt_path),
         "stage": ckpt.get("stage"),
         "tokenizer": tokenizer.name,
         "temperature": args.temperature,
-        "legality_teacher_forced": eval_on_val_games(model, tokenizer, val_games, device),
+        "legality_teacher_forced": teacher_forced,
         "legality_free_running": eval_rollout_legality(
             model, tokenizer, device, args.rollout_games, args.seed),
         "vs_random": eval_matches(
