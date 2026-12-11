@@ -51,7 +51,8 @@ import torch.nn.functional as F
 from .game import Game, O, X
 from .model import GPT
 from .tokenizer import Tokenizer
-from .utils import load_model, pick_device, set_seed, tokenizer_for_checkpoint
+from .utils import (load_model, pick_device, positive_float, positive_int, set_seed,
+                    tokenizer_for_checkpoint)
 
 SIDES = (X, O)
 
@@ -261,9 +262,9 @@ def main() -> None:
         description="REINFORCE self-play vs a random opponent: the win-maximising gambler"
     )
     parser.add_argument("--init-from", default="runs/pretrain/model.pt")
-    parser.add_argument("--iters", type=int, default=60)
-    parser.add_argument("--games-per-iter", type=int, default=40)
-    parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument("--iters", type=positive_int, default=60)
+    parser.add_argument("--games-per-iter", type=positive_int, default=40)
+    parser.add_argument("--lr", type=positive_float, default=3e-4)
     parser.add_argument("--weight-decay", type=float, default=0.0)
     parser.add_argument("--grad-clip", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=1337)

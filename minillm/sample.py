@@ -19,7 +19,8 @@ import torch
 
 from .game import Game, IllegalMoveError
 from .tokenizer import EOS, MOVE_TOKENS
-from .utils import default_checkpoint, load_model, pick_device, tokenizer_for_checkpoint
+from .utils import (default_checkpoint, load_model, pick_device, positive_int,
+                    tokenizer_for_checkpoint)
 
 
 def verify_transcript(tokens: list[str]) -> str:
@@ -59,7 +60,7 @@ def verify_transcript(tokens: list[str]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sample complete games from the model")
     parser.add_argument("--ckpt", default=None, help="default: finetune, else pretrain")
-    parser.add_argument("--num", type=int, default=5)
+    parser.add_argument("--num", type=positive_int, default=5)
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--top-k", type=int, default=None)
     parser.add_argument("--seed", type=int, default=0)

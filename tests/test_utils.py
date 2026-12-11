@@ -3,6 +3,9 @@ semantics exactly at move level (that is what makes the char-tokenizer
 eval numbers comparable to the baseline), and follow the chain rule at
 char level."""
 
+import argparse
+
+import pytest
 import torch
 import torch.nn.functional as F
 
@@ -11,8 +14,8 @@ from minillm.game import Game
 from minillm.model import GPT
 from minillm.tokenizer import CharTokenizer, Tokenizer
 from minillm.utils import (greedy_unit, legal_move_logprobs, logits_for_ids,
-                           next_token_logits, sample_unit,
-                           tokenizer_for_checkpoint)
+                           next_token_logits, non_negative_int, positive_float,
+                           positive_int, sample_unit, tokenizer_for_checkpoint)
 
 CPU = torch.device("cpu")
 
@@ -94,3 +97,28 @@ def test_sample_unit_greedy_when_temperature_zero():
     generator = torch.Generator().manual_seed(0)
     assert sample_unit(model, tok, [], CPU, generator, temperature=0.0) == \
         greedy_unit(model, tok, [], CPU)
+
+
+# ----------------------------------------------------------------------
+# argparse types
+# ----------------------------------------------------------------------
+def test_positive_int_accepts_and_rejects():
+    assert positive_int("3") == 3
+    for bad in ("0", "-2", "x", "1.5"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            positive_int(bad)
+
+
+def test_non_negative_int_accepts_zero():
+    assert non_negative_int("0") == 0
+    assert non_negative_int("7") == 7
+    for bad in ("-1", "x"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            non_negative_int(bad)
+
+
+def test_positive_float_accepts_and_rejects():
+    assert positive_float("1e-3") == 1e-3
+    for bad in ("0", "-0.1", "nan", "inf", "x"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            positive_float(bad)

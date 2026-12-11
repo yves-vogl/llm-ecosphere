@@ -174,7 +174,8 @@ class Tokenizer:
     def load(cls, path: str | Path) -> "Tokenizer":
         saved = json.loads(Path(path).read_text())
         tok = cls()
-        assert saved == tok.token_to_id, "vocab file does not match this code version"
+        if saved != tok.token_to_id:
+            raise ValueError(f"vocab file {path} does not match this code version")
         return tok
 
 

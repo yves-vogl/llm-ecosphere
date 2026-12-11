@@ -139,8 +139,19 @@ def test_play_match_perfect_player_never_loses_to_random():
 
 
 def test_play_match_requires_positive_games():
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError):
         play_match(first_move_policy, last_move_policy, n_games=0)
+
+
+def test_human_input_uses_board_height_not_a_hard_coded_three(monkeypatch, capsys):
+    import minillm.arena as arena
+    monkeypatch.setattr(arena, "N", 2)
+    game = Game.from_moves(["A1", "A2"])  # column A holds 2 pieces
+    answers = iter(["A", "q"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
+    with pytest.raises(SystemExit):
+        arena.read_human_input(game)
+    assert "column A is full" in capsys.readouterr().out
 
 
 def test_print_summary_reports_consistent_percentages(capsys):
