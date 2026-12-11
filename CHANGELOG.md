@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-11
+
+Lab exercises 2–9, plus the fixes from the 2026-12 repository review
+(#103): an honest held-out evaluation, input validation in the CLIs, a
+hardened CI and release pipeline, and docs re-measured with the corrected
+evaluation.
+
 ### Added
 
 - A `--dedup-mirror` flag on `minillm.dataset` (exercise 2): keeps one game
@@ -32,6 +39,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gains `sample_random_games` / `sample_expert_games` behind
   `minillm.dataset --sample N --sample-seed S`. Lab report:
   [4x4-connect3](docs/4x4-connect3.md).
+
+### Changed
+
+- `minillm.evaluate` and `minillm.baseline_lookup` drop the games a
+  finetuned checkpoint trained on from the held-out set (26 of 131 for the
+  default expert finetune). Results gain `games` and
+  `excluded_finetune_train_games`. Every reference number in the README and
+  docs is re-measured with this evaluation. (#106, #107)
+- Pretrain checkpoints record no finetune objective (`objective: None`).
+  (#106)
+- `minillm/rl.py` uses `utils.legal_move_logprobs_grad`, the single
+  gradient-attached implementation that `utils.legal_move_logprobs` wraps
+  in `torch.no_grad()`, instead of its own copy. (#108)
+- CI installs from `requirements.txt` (torch from the CPU index), runs on
+  pushes to `main` and on pull requests, and adds non-required jobs for
+  Python 3.14 and ruff. Coverage is measured over every module except
+  `play`, `inspect_attention` and `plot_loss`. (#105, #108)
+- `models.yml` validates the release tag, checks out that tag explicitly
+  and stops unless it equals `v` + `minillm.__version__`. (#105)
+
+### Fixed
+
+- `train.full_split_loss` skips chunks without targets instead of returning
+  NaN, and raises `ValueError` for a split with no targets. (#106)
+- `evaluate.model_move_strict` samples on the CPU, so `--temperature > 0`
+  works with `--device mps|cuda`. (#106)
+- CLI counts and learning rates must be positive and are checked when
+  parsing; `--steps 0` and `--lr 0` no longer fall back to the defaults, and
+  `--eval-interval 0` no longer divides by zero. (#106)
+- The arena's human input uses the board size `N` instead of a hard-coded
+  column height of 3. `arena.play_match` and `Tokenizer.load` raise
+  `ValueError` instead of using `assert`. (#106)
+- `minillm.__version__` matches the latest CHANGELOG release; a test keeps
+  the two in step. (#105)
+
+### Security
+
+- Re-resolved the hash-pinned CI toolchains (`requirements/docs.txt`,
+  `requirements/sast.txt`), picking up patched certifi, urllib3, pyjwt and
+  opentelemetry-api. mcp and wcmatch stay on flagged versions because
+  semgrep pins them. (#104)
+- `models.yml` and the coverage-badge job pass values through environment
+  variables instead of interpolating them into shell scripts. (#105)
+
+### Removed
+
+- The generated `data-mirror/` corpus is no longer tracked. Rebuild it with
+  `python -m minillm.dataset --out data-mirror --dedup-mirror`; git ignores
+  it. (#105)
 
 ## [0.2.0] — 2026-07-14
 
