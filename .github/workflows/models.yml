@@ -35,9 +35,27 @@ jobs:
     permissions:
       contents: write  # required to create/update the Release and upload assets
     steps:
-      - name: Checkout
+      - name: Resolve and validate the target tag
+        id: tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -e
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then TAG="$INPUT_TAG"; else TAG="$REF_NAME"; fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "FAIL: '$TAG' is not a release tag of the form vX.Y.Z"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A manual run trains the code of the tag it attaches to, not
+          # whatever branch the run was started from.
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
           persist-credentials: false
 
       - name: Set up Python 3.12
@@ -45,10 +63,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check the tag matches minillm.__version__
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          VERSION=$(python -c "import minillm; print(minillm.__version__)")
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "FAIL: tag $TAG does not match minillm.__version__ $VERSION"
+            exit 1
+          fi
+
       - name: Install dependencies (CPU-only torch)
         run: |
-          pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
-          pip install "numpy>=1.26"
+          TORCH_SPEC=$(grep -E '^torch([<>=!~ ]|$)' requirements.txt | sed 's/#.*//' | tr -d '[:space:]')
+          pip install --index-url https://download.pytorch.org/whl/cpu "$TORCH_SPEC"
+          pip install -r requirements.txt
 
       - name: Enumerate the game corpus
         run: python -m minillm.dataset --out data
@@ -80,21 +109,12 @@ jobs:
           done
           echo "Built zoo:"; ls -la zoo/
 
-      - name: Resolve the target release tag
-        id: tag
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Attach the zoo to the Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -e
-          TAG="${{ steps.tag.outputs.tag }}"
           # A tag push has no Release until something creates one; create it
           # if missing, otherwise reuse the existing Release.
           gh release view "$TAG" >/dev/null 2>&1 \
