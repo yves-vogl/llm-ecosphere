@@ -198,32 +198,36 @@ worth knowing about.
 
 Numbers from `runs/eval_pretrain.json` (checkpoint `runs/pretrain/model.pt`)
 and `runs/eval.json` (checkpoint `runs/finetune/model.pt`), identical seeds
-and game counts:
+and game counts. They were measured with the default recipe (`make pretrain`,
+`make finetune`, default seeds) on torch 2.15, macOS arm64. The finetuned
+teacher-forced rows use the 105 held-out games left after excluding the 26
+games its finetuning trained on (861 positions); the pretrained column uses
+all 131 (1062 positions):
 
 | Metric | Pretrained | Finetuned |
 |---|---|---|
-| Argmax-legal rate (1062 held-out positions) | 100.0% | 99.53% |
-| Mean legal probability mass | 99.64% | 99.06% |
-| Free-running first-try legality (200 games) | 99.75% | 98.85% |
-| Clean-game rate | 98.0% | 90.5% |
+| Argmax-legal rate (held-out positions: 1062 / 861) | 100.0% | 99.77% |
+| Mean legal probability mass | 99.67% | 99.32% |
+| Free-running first-try legality (200 games) | 99.57% | 99.27% |
+| Clean-game rate | 97.0% | 94.0% |
 | Result-token prediction (refereeing) | 99.24% | 100.0% |
-| vs random, W/D/L (400 games) | 41.8% / 20.2% / 38.0% | 79.2% / 14.5% / 6.2% |
-| vs optimal, W/D/L (200 games) | 0% / 0% / 100% | 0% / 61.0% / 39.0% |
-| Solver-agreement optimal-move rate (414 positions) | 70.3% | 86.5% |
+| vs random, W/D/L (400 games) | 45.0% / 16.5% / 38.5% | 79.2% / 13.8% / 7.0% |
+| vs optimal, W/D/L (200 games) | 0% / 8.5% / 91.5% | 0% / 56.0% / 44.0% |
+| Solver-agreement optimal-move rate (414 positions) | 71.7% | 86.0% |
 
 ### Reading the pretrained column: grammar without judgement
 
 Pretraining on 1179 of the 1310 enumerated games (10% held out for
 validation) taught the model the *rules*
-essentially perfectly: a 100% argmax-legal rate, 99.6% of probability mass on
-legal moves, 98% of self-play games completely clean, and 99.2% correct
+essentially perfectly: a 100% argmax-legal rate, 99.7% of probability mass on
+legal moves, 97% of self-play games completely clean, and 99.2% correct
 result calls. It learned the "grammar" of Drop-Tac-Toe — which sequences are
 well-formed — because that is what next-token prediction on the full game
 corpus rewards.
 
-But its play is exactly as strong as its corpus: average. 41.8% wins against
-a random opponent versus 38.0% losses is barely better than a coin flip,
-and it loses **all 200 games** against the solver. The 70.3% optimal-move
+But its play is exactly as strong as its corpus: average. 45.0% wins against
+a random opponent versus 38.5% losses is barely better than a coin flip,
+and it loses 183 of 200 games against the solver (91.5%). The 71.7% optimal-move
 rate is not evidence of skill — in a 3x3 game many positions have several
 optimal moves among few legal ones, so even a mediocre policy agrees with
 the solver often. The pretrained model imitates the *average* move in its
@@ -243,28 +247,28 @@ validation) — with the opponent's
 moves masked out of the loss, the SFT analogy from chapter 05 — moves every
 strength number sharply:
 
-- **vs random: 79.2% wins, 6.2% losses** (up from 41.8% / 38.0%).
-- **vs optimal: 61% draws.** Since a draw is the best achievable result
-  against perfect play, 61% is "the model plays a full game perfectly, from
-  either side, 61% of the time". The remaining 39% losses are the residual
+- **vs random: 79.2% wins, 7.0% losses** (up from 45.0% / 38.5%).
+- **vs optimal: 56% draws.** Since a draw is the best achievable result
+  against perfect play, 56% is "the model plays a full game perfectly, from
+  either side, 56% of the time". The remaining 44% losses are the residual
   imperfection: at least one move per lost game deviated from the solver,
   and the solver never forgives.
-- **Optimal-move rate: 86.5%** (up from 70.3%), measured largely on scrappy
+- **Optimal-move rate: 86.0%** (up from 71.7%), measured largely on scrappy
   random-rollout positions outside the expert distribution — so the policy
   improvement generalizes beyond the exact games it was finetuned on.
-- **Refereeing: 100%**, up from 99.24%.
+- **Refereeing: 100%**, up from 99.24% (the finetuned figure is on the 105 remaining held-out games).
 
 ### The legality dip: a miniature alignment tax
 
 Every legality number got slightly *worse* after finetuning: argmax-legal
-100% → 99.53%, legal mass 99.64% → 99.06%, first-try legality 99.75% →
-98.85%, and clean games 98.0% → 90.5%. The mechanism is plain: finetuning
+100% → 99.77%, legal mass 99.67% → 99.32%, first-try legality 99.57% →
+99.27%, and clean games 97.0% → 94.0%. The mechanism is plain: finetuning
 continued optimizing on a corpus 4x smaller (334 vs 1310 games) and heavily
 skewed (many positions never appear in optimal play), so the weights drifted
 away from the broad rule-knowledge the full corpus had instilled. The model
 traded a sliver of grammatical certainty for a large gain in judgement.
-Note the compounding: a per-move dip from 99.75% to 98.85% looks tiny, but
-over whole games it cuts the clean-game rate from 98.0% to 90.5%.
+Note the compounding: a per-move dip from 99.57% to 99.27% looks tiny, but
+over whole games it cuts the clean-game rate from 97.0% to 94.0%.
 
 > **In a real LLM:** this trade-off is called the *alignment tax*.
 > Instruction tuning and RLHF reliably improve helpfulness and preference-win
@@ -282,7 +286,7 @@ Limitations:
 - **Coverage is sampled, not exhaustive.** 414 agreement positions out of the 505
   reachable positions with a move to make (694 total positions solved per
   `positions_solved` in `data/meta.json`, 189 of them terminal), 400 games
-  vs random and 200 vs the solver, one seed (`--seed 0`). The numbers carry sampling noise — a 61.0%
+  vs random and 200 vs the solver, one seed (`--seed 0`). The numbers carry sampling noise — a 56.0%
   draw rate over 200 games has a standard error of roughly ±3.5 points. The
   game is small enough that a fully exhaustive eval is feasible; this one
   just does not do it.
@@ -305,8 +309,8 @@ Limitations:
   machinery from its own training pipeline is exactly how real-world eval
   contamination happens.
 
-The gap the table leaves open is the interesting one: 86.5% of individual
-moves are optimal, yet only 61% of full games against the solver are — errors
+The gap the table leaves open is the interesting one: 86.0% of individual
+moves are optimal, yet only 56% of full games against the solver are — errors
 compound, and a single sub-optimal move against a perfect opponent is fatal.
 Closing that gap is a training problem, not an evaluation problem.
 
