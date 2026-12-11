@@ -1,4 +1,9 @@
 # Top-level pin for the Semgrep SAST toolchain (sast.yml workflow).
 # The hash-pinned lockfile is generated from this file:
-#   uv pip compile --generate-hashes --python-version 3.12 -o requirements/sast.txt requirements/sast.in
+#   uv pip compile --generate-hashes --python-version 3.12 \
+#     --override requirements/sast.overrides \
+#     -o requirements/sast.txt requirements/sast.in
+#
+# requirements/sast.overrides lifts transitive pins that semgrep itself still
+# holds on vulnerable versions. Read it before bumping semgrep.
 semgrep==1.189.0
