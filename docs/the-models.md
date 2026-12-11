@@ -62,22 +62,22 @@ before it learns to be useful. It plays legally almost all of the time.
 It does not try to win: it imitates the *average* game in the
 enumeration, which includes plenty of games where both sides play
 carelessly. Against a random opponent it is barely better than a coin
-flip. Against a perfect opponent it has no chance at all.
+flip. Against a perfect opponent it only rarely holds a draw (8.5%).
 
 **Measured numbers** (move-level tokenizer):
 
 | metric | value |
 |---|---:|
-| vs random, win / draw / loss | 41.8 / 20.3 / 38.0% |
-| vs perfect solver, win / draw / loss | 0 / 0 / 100% |
-| free-running clean self-play | 98.0% |
-| chooses a solver-optimal move | 70.3% |
+| vs random, win / draw / loss | 45.0 / 16.5 / 38.5% |
+| vs perfect solver, win / draw / loss | 0 / 8.5 / 91.5% |
+| free-running clean self-play | 97.0% |
+| chooses a solver-optimal move | 71.7% |
 
-Losing 100% of the time against the solver is not a bug — it is the
+Losing 91.5% of the time against the solver is not a bug — it is the
 expected signature of a model that never learned *intent*, only *form*.
-70.3% solver-optimal is still meaningfully above chance among the legal
+71.7% solver-optimal is still meaningfully above chance among the legal
 options, which tells you pretraining does absorb some tactical
-regularity just from seeing every game once, but 100% losses vs perfect
+regularity just from seeing every game once, but 91.5% losses vs perfect
 play means that residual skill is nowhere close to enough.
 
 **Build it:**
@@ -110,7 +110,7 @@ mechanics.
 **Character.** Expert is finetuned to imitate minimax-optimal play,
 move by move. It is not merely "good" — it inherits the solver's core
 guarantee that with perfect play Drop-Tac-Toe is a draw, so the ceiling
-against a perfect opponent is a draw, never a loss, and 39% is the price
+against a perfect opponent is a draw, never a loss, and 44% losses are the price
 of a model that only *approximates* the solver rather than running it.
 Against weaker opponents it converts that carefulness into wins more
 often than either other model. It is the "safe" pick: pick this to
@@ -121,10 +121,10 @@ on the table that a more reckless policy would take.
 
 | metric | value |
 |---|---:|
-| vs random, win / draw / loss | 79.3 / 14.5 / 6.3% |
-| vs perfect solver, win / draw / loss | 0 / 61 / 39% |
-| free-running clean self-play | 90.5% |
-| chooses a solver-optimal move | 86.5% |
+| vs random, win / draw / loss | 79.2 / 13.8 / 7.0% |
+| vs perfect solver, win / draw / loss | 0 / 56 / 44% |
+| free-running clean self-play | 94.0% |
+| chooses a solver-optimal move | 86.0% |
 
 **Build it:**
 
@@ -171,8 +171,8 @@ up against a defender who does not cooperate.
 The numbers say exactly this, and they say it in two different
 directions at once:
 
-- **Against the perfect solver, gambler loses 70% of the time** — more
-  than double expert's 39% loss rate. This is the point of the model's
+- **Against the perfect solver, gambler loses 70% of the time** — well
+  above expert's 44% loss rate. This is the point of the model's
   name: it takes lines a careful opponent punishes, and a perfect
   opponent punishes every one of them.
 - **Against a random player, gambler is *not* a dominant winner** — 63.0%
@@ -242,10 +242,13 @@ that model's checkpoint.
 |---|---:|---:|---:|
 | trains on | all 1,310 games | 334 solver-optimal games | decisive games, winner only |
 | loss masking | none | opponent moves masked | losing side's moves masked |
-| vs random, W/D/L | 41.8 / 20.3 / 38.0% | **79.3** / 14.5 / 6.3% | 63.0 / 15.5 / 21.5% |
-| vs perfect solver, W/D/L | 0 / 0 / 100% | 0 / **61** / 39% | 0 / 30 / **70%** |
-| clean free-running self-play | 98.0% | 90.5% | 97.5% |
-| solver-optimal move rate | 70.3% | **86.5%** | 78.3% |
+| vs random, W/D/L | 45.0 / 16.5 / 38.5% | **79.2** / 13.8 / 7.0% | 63.0 / 15.5 / 21.5% |
+| vs perfect solver, W/D/L | 0 / 8.5 / 91.5% | 0 / **56** / 44% | 0 / 30 / **70%** |
+| clean free-running self-play | 97.0% | 94.0% | 97.5% |
+| solver-optimal move rate | 71.7% | **86.0%** | 78.3% |
+
+The base and expert columns are the current reference run; the gambler
+column was measured earlier (pre-v0.3.0 evaluation).
 
 ## The char-tokenizer variants
 

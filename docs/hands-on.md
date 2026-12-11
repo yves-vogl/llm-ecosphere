@@ -76,8 +76,8 @@ The expert model, holding the theoretical ceiling against perfect play:
 ```
 runs/finetune/model.pt  vs  solver (perfect negamax)   |   200 games   |   model plays: strict argmax
   win     0 / 200   (  0.0%)
-  draw  122 / 200   ( 61.0%)
-  loss   78 / 200   ( 39.0%)
+  draw  112 / 200   ( 56.0%)
+  loss   88 / 200   ( 44.0%)
 ```
 
 The gambler model, losing most games to the same perfect opponent:
@@ -91,7 +91,7 @@ runs/exp-gambler-move/model.pt  vs  solver (perfect negamax)   |   200 games   |
 
 Neither model ever *wins* — the solver proved the game is a draw with
 perfect play, so a perfect opponent cannot be beaten, only matched or lost
-to. The expert model draws 61% of the time (matching `runs/eval.json`); the
+to. The expert model draws 56% of the time (matching `runs/eval.json`); the
 gambler model, trained on exactly the same *amount* of supervision but on
 whoever-won rather than whoever-played-optimally, loses 70% of the time. If
 you want the second half of the picture, `.venv/bin/python -m minillm.evaluate --ckpt runs/exp-gambler-move/model.pt`
@@ -221,8 +221,9 @@ finetune` left it.
 
 ### What you should see
 
-Strict argmax (temperature 0, the README's baseline) draws 61.0% of the
-time against the solver and loses 39.0%. Sampling at temperature 1.5:
+Strict argmax (temperature 0) drew 61.0% of the time against the solver
+and lost 39.0% in the earlier reference run this section was measured on
+(the README's current reference run draws 56.0%). Sampling at temperature 1.5:
 
 ```
 runs/finetune/model.pt  vs  solver (perfect negamax)   |   200 games   |   model plays: sampled @ T=1.5

@@ -11,10 +11,10 @@ gitignored but reproducible — training is seeded):
 
 | metric | pretrain (`runs/eval_pretrain.json`) | finetune (`runs/eval.json`) |
 |---|---|---|
-| argmax legal (teacher-forced) | 100.0% | 99.5% |
-| clean self-play games | 98.0% | 90.5% |
-| optimal-move rate | 70.3% | 86.5% |
-| vs optimal solver W/D/L | 0 / 0 / 100% | 0 / 61% / 39% |
+| argmax legal (teacher-forced) | 100.0% | 99.8% |
+| clean self-play games | 97.0% | 94.0% |
+| optimal-move rate | 71.7% | 86.0% |
+| vs optimal solver W/D/L | 0 / 8.5% / 91.5% | 0 / 56% / 44% |
 
 Every exercise states the files to touch, a difficulty tag
 (**30 minutes** / **an afternoon** / **a weekend**), and a hint — not a
@@ -333,7 +333,7 @@ own attempt.
 ## 10. An RL stage: REINFORCE self-play after SFT — *a weekend*
 
 **Motivation.** The pipeline stops at SFT, and the eval table shows the
-ceiling: 86.5% optimal-move rate, 39% losses against the solver. Imitation
+ceiling: 86.0% optimal-move rate, 44% losses against the solver. Imitation
 can only be as good as its data and its coverage. The missing third stage of
 the modern pipeline is reinforcement learning: let the model play, and reward
 *outcomes* instead of imitating *moves*.

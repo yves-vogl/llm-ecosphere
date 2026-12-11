@@ -318,16 +318,16 @@ Finetuning bought skill and paid for it in reliability. Compare
 
 | Metric | Pretrain | Finetune |
 |---|---|---|
-| Teacher-forced argmax legality | 1.000 | 0.9953 |
-| Free-running clean-game rate | 0.980 | 0.905 |
-| Win rate vs random | 0.4175 | 0.7925 |
-| Draw rate vs optimal | 0.00 | 0.61 |
-| Solver move agreement | 0.7029 | 0.8647 |
+| Teacher-forced argmax legality | 1.000 | 0.9977 |
+| Free-running clean-game rate | 0.970 | 0.940 |
+| Win rate vs random | 0.4500 | 0.7925 |
+| Draw rate vs optimal | 0.085 | 0.56 |
+| Solver move agreement | 0.7174 | 0.8599 |
 
-Legality — the "grammar" pretraining had mastered at 100% — slipped to 99.5%
+Legality — the "grammar" pretraining had mastered at 100% — slipped to 99.8%
 after finetuning, while playing strength improved sharply on every measure — win
-rate vs random nearly doubled, draws against the optimal player went from 0%
-to 61%, and solver move agreement rose from 70% to 86%.
+rate vs random nearly doubled, draws against the optimal player went from 8.5%
+to 56%, and solver move agreement rose from 72% to 86%.
 Narrowing the model's distribution onto expert lines slightly eroded its
 command of rarely-expert regions of the game. This trade-off has a name in
 the LLM literature: the **alignment tax** — base-model capabilities that get

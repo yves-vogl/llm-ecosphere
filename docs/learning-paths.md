@@ -218,8 +218,8 @@ instead of masking them out of the loss?
 
 **(d) Evaluate + play against the model — 45 min.** Run `make eval` and
 read the results table together: after pretraining the model is 100%
-legal but wins only 41.8% against random and 0% against the solver; after
-finetuning it wins 79.2% against random and draws the solver 61% of the
+legal but wins only 45.0% against random and draws the solver just 8.5% of the time; after
+finetuning it wins 79.2% against random and draws the solver 56% of the
 time. Then hand the room `make play` — this is the crowd-pleaser. Have a
 few participants play a game each. Once someone is mid-game, switch to
 `.venv/bin/python -m minillm.play --raw --show-probs` and use the `p`
@@ -277,7 +277,7 @@ question of one GPU but tens of thousands.
 proves the root value of Drop-Tac-Toe with perfect play is a draw — no
 player, human or model, can force a win against optimal defense. A draw
 against the solver is the ceiling, not a consolation prize; that's why the
-eval table reports it as the headline number for the finetuned model (61%)
+eval table reports it as the headline number for the finetuned model (56%)
 rather than a win rate that can never exceed 0%.
 
 **"Why does legality get slightly *worse* after finetuning?"** That's the

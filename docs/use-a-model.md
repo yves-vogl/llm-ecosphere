@@ -96,14 +96,14 @@ fact:
 
 - The **expert** was finetuned on solver-optimal games with the
   opponent's moves masked out of the loss — it imitates only the solver's side.
-  It agrees with the solver's own choice of move 86.5% of the
-  time and, in a 200-game match against the actual solver, draws 61% of
+  It agrees with the solver's own choice of move 86.0% of the
+  time and, in a 200-game match against the actual solver, draws 56% of
   games (`runs/eval.json`). Against a human it plays well enough that a
   slip on your side gets punished the way its 79.2% win rate against a
   random player suggests — so treat a draw as a good result, and expect
   a loss if you make a mistake it can see. It is not literally
   mathematically invincible (the perfect solver itself still beats it in
-  the other 39% of games by finding its rare non-optimal moves), but
+  the other 44% of games by finding its rare non-optimal moves), but
   finding those requires solver-level precision most human opponents
   won't bring to the board.
 - The **gambler** was finetuned the opposite way: on decisive games only
@@ -112,7 +112,7 @@ fact:
   only draws the solver 30% of the time (losing the other 70%), and it is
   exploitable enough that it loses 21.5% of its games even against a
   *random* mover (`runs/exp-gambler-move/eval.json`) — the expert loses
-  only 6.2% of those. A model that occasionally loses to random moves is
+  only 7.0% of those. A model that occasionally loses to random moves is
   not going to hold up against a human looking for the trap.
 
 Same architecture, same size, same training pipeline — the only

@@ -144,21 +144,21 @@ in `runs/eval_pretrain.json` and `runs/eval.json`.
 
 The **pretrained** model is a flawless *grammarian* and a mediocre *player*:
 its argmax choice is a legal move on 100.0% of 1,062 held-out teacher-forced
-positions (`argmax_legal_rate: 1.0`), it puts 99.6% of its probability mass
+positions (`argmax_legal_rate: 1.0`), it puts 99.7% of its probability mass
 on legal moves, and it predicts the correct result token 99.2% of the time —
-it can referee a game it just watched. But it wins only 41.8% against a
-*random* opponent (near coin-flip: 41.8 / 20.2 / 38.0 win/draw/loss) and
-loses **100%** of games against the perfect solver. It learned what games
+it can referee a game it just watched. But it wins only 45.0% against a
+*random* opponent (near coin-flip: 45.0 / 16.5 / 38.5 win/draw/loss) and
+loses 91.5% of games against the perfect solver (draws 8.5%). It learned what games
 look like, not how to win them — exactly what "imitate the average game"
 predicts.
 
-The **finetuned** model wins **79.2%** against random (6.2% losses) and
-holds the perfect solver to a draw in **61%** of games — and since the
+The **finetuned** model wins **79.2%** against random (7.0% losses) and
+holds the perfect solver to a draw in **56%** of games — and since the
 solver-proven root value of the game is a draw, *drawing is the theoretical
 ceiling*: no player can ever beat the solver. Its solver-agreement rate
-(choosing a game-theoretically optimal move) rises from 70.3% to 86.5%.
-The cost: argmax legality dips from 100% to 99.5%, and clean free-running
-games from 98.0% to 90.5%.
+(choosing a game-theoretically optimal move) rises from 71.7% to 86.0%.
+The cost: argmax legality dips from 100% to 99.8%, and clean free-running
+games from 97.0% to 94.0%.
 
 > **In a real LLM:** that dip is the famous *alignment tax*. Finetuning on a
 > narrow, goal-directed distribution (expert games; helpful assistant
