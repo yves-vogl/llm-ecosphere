@@ -54,7 +54,8 @@ from .config import ModelConfig
 from .dataset import build_tensors, read_jsonl, split_games, to_gambler_games
 from .model import GPT
 from .tokenizer import TOKENIZERS, get_tokenizer
-from .utils import pick_device, set_seed
+from .utils import (non_negative_int, pick_device, positive_float, positive_int,
+                    set_seed)
 
 STAGE_DEFAULTS = {
     #             steps    lr      corpus file
@@ -85,7 +86,10 @@ def full_split_loss(model: GPT, x: torch.Tensor, y: torch.Tensor, batch: int = 1
 
     Chunked forward passes; each chunk's mean loss is re-weighted by its
     number of real (non-ignored) targets so the result is the true mean
-    over all predicted tokens, not a mean of chunk means.
+    over all predicted tokens, not a mean of chunk means. A chunk with no
+    real target has an undefined (NaN) mean loss and is skipped rather
+    than multiplied by zero, which would poison the total. Raises
+    ValueError if the split has no real target at all.
     """
     was_training = model.training
     model.eval()
@@ -93,11 +97,15 @@ def full_split_loss(model: GPT, x: torch.Tensor, y: torch.Tensor, batch: int = 1
     for i in range(0, x.size(0), batch):
         xb, yb = x[i : i + batch], y[i : i + batch]
         n_valid = int((yb != -1).sum())
+        if n_valid == 0:
+            continue
         _, loss = model(xb, yb)
         total += loss.item() * n_valid
         count += n_valid
     if was_training:
         model.train()
+    if count == 0:
+        raise ValueError("split has no unmasked target tokens; cannot compute a loss")
     return total / count
 
 
@@ -110,14 +118,14 @@ def main() -> None:
                              "decisive games instead — aggressive, exploitable play")
     parser.add_argument("--data-dir", default="data")
     parser.add_argument("--out-dir", default=None, help="default: runs/<stage>")
-    parser.add_argument("--steps", type=int, default=None, help="default: 3000 / 1500")
-    parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--lr", type=float, default=None, help="default: 1e-3 / 2e-4")
-    parser.add_argument("--warmup", type=int, default=100)
+    parser.add_argument("--steps", type=positive_int, default=None, help="default: 3000 / 1500")
+    parser.add_argument("--batch-size", type=positive_int, default=64)
+    parser.add_argument("--lr", type=positive_float, default=None, help="default: 1e-3 / 2e-4")
+    parser.add_argument("--warmup", type=non_negative_int, default=100)
     parser.add_argument("--weight-decay", type=float, default=0.1)
     parser.add_argument("--grad-clip", type=float, default=1.0)
     parser.add_argument("--val-frac", type=float, default=0.1)
-    parser.add_argument("--eval-interval", type=int, default=100)
+    parser.add_argument("--eval-interval", type=positive_int, default=100)
     parser.add_argument("--seed", type=int, default=1337)
     parser.add_argument("--device", default="cpu", help="cpu | mps | cuda | auto")
     parser.add_argument("--init-from", default=None,
@@ -126,10 +134,10 @@ def main() -> None:
                         help="pretrain only, default: move; finetune inherits "
                              "the checkpoint's tokenizer")
     # architecture knobs (pretrain only; finetune inherits the checkpoint's)
-    parser.add_argument("--n-layer", type=int, default=4)
-    parser.add_argument("--n-head", type=int, default=4)
-    parser.add_argument("--n-embd", type=int, default=128)
-    parser.add_argument("--block-size", type=int, default=16)
+    parser.add_argument("--n-layer", type=positive_int, default=4)
+    parser.add_argument("--n-head", type=positive_int, default=4)
+    parser.add_argument("--n-embd", type=positive_int, default=128)
+    parser.add_argument("--block-size", type=positive_int, default=16)
     parser.add_argument("--dropout", type=float, default=0.1)
     args = parser.parse_args()
 
@@ -140,8 +148,8 @@ def main() -> None:
     default_steps, default_lr, corpus_file = STAGE_DEFAULTS[args.stage]
     if is_gambler:
         corpus_file = GAMBLER_CORPUS_FILE
-    steps = args.steps or default_steps
-    max_lr = args.lr or default_lr
+    steps = default_steps if args.steps is None else args.steps
+    max_lr = default_lr if args.lr is None else args.lr
     min_lr = max_lr * 0.1
     out_dir = Path(args.out_dir or f"runs/{args.stage}")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -215,6 +223,11 @@ def main() -> None:
 
     optimizer = model.configure_optimizer(args.weight_decay, max_lr)
 
+    # Pretraining has no objective; recording the argparse default
+    # ("expert") there would mislabel the checkpoint, and evaluate.py
+    # reads this field to decide which games a model trained on.
+    checkpoint_objective = args.objective if args.stage == "finetune" else None
+
     n_train_tokens = int((y_train != -1).sum())
     objective_label = args.objective if args.stage == "finetune" else "n/a (pretrain)"
     print(f"stage        {args.stage} ({init_note})")
@@ -262,7 +275,7 @@ def main() -> None:
                     model.checkpoint_dict(stage=args.stage, step=step,
                                           val_loss=val_loss, val_frac=args.val_frac,
                                           tokenizer=tokenizer.name,
-                                          objective=args.objective),
+                                          objective=checkpoint_objective),
                     out_dir / "model.pt",
                 )
                 marker = "  <- saved"
