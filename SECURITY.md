@@ -7,7 +7,7 @@ fixes land on `main` only.
 
 | Version | Supported |
 |---------|-----------|
-| `main`  | ✅        |
+| `main`  | yes       |
 
 ## Threat surface
 
@@ -30,7 +30,8 @@ llm-ecosphere is a local, offline lab:
 - The docs and SAST toolchains install with `pip --require-hashes` against
   generated lockfiles.
 - gitleaks scans every push for inadvertently committed secrets; Semgrep
-  (`p/security-audit` + `p/secrets`) runs as a blocking check.
+  (`p/security-audit` + `p/secrets`) runs on every push and PR and fails the
+  workflow on ERROR-severity findings.
 - Dependabot keeps actions and Python dependencies current.
 - OpenSSF Scorecard runs weekly and publishes to
   api.securityscorecards.dev.
