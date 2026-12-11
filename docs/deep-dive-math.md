@@ -33,13 +33,13 @@ The fixed numbers, read directly from `ModelConfig` in `minillm/config.py`:
 | `n_layer` | stacked Transformer blocks | $4$ | `config.py:20` |
 | `n_head` | attention heads per block | $4$ | `config.py:21` |
 | `n_embd` ($C$) | width of the residual stream | $128$ | `config.py:22` |
-| `hs` (head size) | $C / \text{n\_head}$ | $32$ | derived, `model.py:73` |
+| `hs` (head size) | $C / \text{n\_head}$ | $32$ | derived, `model.py:91` |
 
 $B$ (batch size) and $T$ (sequence length, $T \le 16$) are runtime values,
 not config fields — they come from whatever tensor is passed to `forward`.
 
 The exact shape trajectory of one forward pass, `GPT.forward` in
-`minillm/model.py` (lines 201–219):
+`minillm/model.py` (lines 226–271):
 
 ```mermaid
 flowchart TD
@@ -105,7 +105,7 @@ Position embeddings work identically over a *different* table, `wpe =
 nn.Embedding(16, 128)`, i.e. $W_P \in \mathbb{R}^{16 \times 128}$, indexed by
 `pos = torch.arange(T)` — the position table only needs $\text{block\_size} =
 16$ rows because no sequence in this model is ever longer. The two are
-**added**, not concatenated (`model.py:207`):
+**added**, not concatenated (`model.py:259`):
 
 $$
 x^{(0)} = \text{TokEmb} + \text{PosEmb} \in \mathbb{R}^{B \times T \times 128}
@@ -131,7 +131,7 @@ the $B \cdot T$ position-vectors going through the *same* $W$ and $b$. This
 is what "position-wise" means: no cross-token mixing happens inside a
 linear layer, only inside attention (section 4).
 
-The `MLP` class (`model.py:103–119`) is two such layers with a nonlinearity
+The `MLP` class (`model.py:139–155`) is two such layers with a nonlinearity
 between them — the "expand, then contract" pattern used throughout GPT-2-style
 models:
 
@@ -149,7 +149,7 @@ $$
 The $4\times$ expansion factor ($128 \to 512 \to 128$) is a fixed GPT-2
 convention, not derived from anything about this task — `config.py` does not
 even expose it as a knob; `MLP.__init__` hardcodes `4 * config.n_embd`. GELU
-is the smooth nonlinearity (`nn.GELU()`, `model.py:114`) that gives the
+is the smooth nonlinearity (`nn.GELU()`, `model.py:150`) that gives the
 otherwise-linear expand/contract pair any expressive power at all; without
 it, two stacked linear layers would collapse into one linear layer, no matter
 how wide the middle.
@@ -159,7 +159,7 @@ how wide the middle.
 This is the only place in the network where information moves *between*
 positions — every other op (embeddings, MLP, LayerNorm) acts on each
 position independently. The textbook formula, implemented literally by
-`CausalSelfAttention.forward` (`model.py:71–100`):
+`CausalSelfAttention.forward` (`model.py:74–136`):
 
 $$
 \mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}} + M\right)V
@@ -172,9 +172,9 @@ every symbol, traced to its line of code.
 ### Q, K, V — one fused projection
 
 ```python
-self.c_attn = nn.Linear(config.n_embd, 3 * config.n_embd)   # model.py:56
+self.c_attn = nn.Linear(config.n_embd, 3 * config.n_embd)   # model.py:59
 ...
-q, k, v = self.c_attn(x).split(C, dim=2)                    # model.py:77
+q, k, v = self.c_attn(x).split(C, dim=2)                    # model.py:95
 ```
 
 One matrix $W_{QKV} \in \mathbb{R}^{384 \times 128}$ maps each position
@@ -206,7 +206,7 @@ its own $Q^{(h)}, K^{(h)}, V^{(h)}$.
 ### Scores and the $\sqrt{d_k}$ scaling
 
 ```python
-att = (q @ k.transpose(-2, -1)) / math.sqrt(hs)   # model.py:86
+att = (q @ k.transpose(-2, -1)) / math.sqrt(hs)   # model.py:116
 ```
 
 Per head, this computes the raw compatibility of every query against every
@@ -232,17 +232,19 @@ Feeding scores of that magnitude into softmax saturates it — one entry gets
 weight $\approx 1$, the rest $\approx 0$, and the gradient through softmax
 vanishes almost everywhere. Dividing every score by $\sqrt{d_k}$ rescales the
 variance back down to $\approx 1$, keeping softmax in the regime where
-gradients are informative. `model.py`'s own comment (`model.py:84–85`) says
+gradients are informative. `model.py`'s own comment (`model.py:114–115`) says
 the same thing in prose: "keeps the dot products in a range where softmax
 still has usable gradients."
 
 ### Causal mask: $-\infty$ before softmax
 
 ```python
-mask = torch.tril(torch.ones(config.block_size, config.block_size))   # model.py:65
+mask = torch.tril(torch.ones(config.block_size, config.block_size))   # model.py:68
 ...
-att = att.masked_fill(self.causal_mask[:, :, :T, :T] == 0, float("-inf"))  # model.py:90
+att = att.masked_fill(self.causal_mask[:, :, S - T : S, :S] == 0, float("-inf"))  # model.py:126
 ```
+
+(`S` is the number of keys; without a cache `S == T` and this is the familiar `[:T, :T]` slice.)
 
 Define $M \in \mathbb{R}^{T \times T}$:
 
@@ -258,13 +260,13 @@ softmax, not after — zeroing weights post-softmax would leave the row
 summing to less than $1$, silently rescaling the distribution in a way that
 depends on how many positions were masked. `torch.tril` builds the
 lower-triangular pattern once at construction time and stores it as a
-`register_buffer` (`model.py:66`) — a constant tensor, saved in checkpoints,
+`register_buffer` (`model.py:69`) — a constant tensor, saved in checkpoints,
 never touched by the optimizer.
 
 ### Softmax
 
 ```python
-att = F.softmax(att, dim=-1)   # model.py:91
+att = F.softmax(att, dim=-1)   # model.py:127
 ```
 
 For a row of scores $s = (s_1, \dots, s_T)$ (with masked entries at
@@ -284,9 +286,9 @@ printed in the attention-matrix examples in `docs/04-model.md`
 ### Weighted sum and head merge
 
 ```python
-y = att @ v                                          # model.py:98
-y = y.transpose(1, 2).contiguous().view(B, T, C)      # model.py:99
-return self.resid_dropout(self.c_proj(y))             # model.py:100
+y = att @ v                                          # model.py:134
+y = y.transpose(1, 2).contiguous().view(B, T, C)      # model.py:135
+return self.resid_dropout(self.c_proj(y))             # model.py:136
 ```
 
 $$
@@ -333,7 +335,7 @@ flowchart TD
 ## 5. LayerNorm
 
 Applied twice per block, before attention and before the MLP
-(`model.py:132,134`, `nn.LayerNorm(config.n_embd)`), and once more at the
+(`model.py:168,170`, `nn.LayerNorm(config.n_embd)`), and once more at the
 very end (`ln_f`). For a single position's vector $x \in \mathbb{R}^{128}$,
 LayerNorm normalizes across the $128$ channels (not across the batch, and
 not across time — each token position is normalized independently):
@@ -353,7 +355,7 @@ $\gamma, \beta \in \mathbb{R}^{128}$ learned per-channel scale and shift
 $\beta$ to $0$). This is what fixes each position's activations to
 zero mean, unit variance before every sublayer regardless of how large the
 residual stream has grown by that depth — stabilizing the scale attention
-and the MLP each see as input. `Block.forward` (`model.py:137–140`) applies
+and the MLP each see as input. `Block.forward` (`model.py:173–181`) applies
 it in the **pre-norm** position, i.e. `self.ln_1(x)` is normalized before
 attention runs, and the *unnormalized* `x` is what gets the residual add:
 
@@ -367,7 +369,7 @@ sublayer reads.
 
 ## 6. Cross-entropy / negative log-likelihood loss
 
-`GPT.forward`, training mode (`model.py:212–217`):
+`GPT.forward`, training mode (`model.py:266–270`):
 
 ```python
 logits = self.lm_head(x)  # (B, T, vocab)
@@ -449,7 +451,7 @@ always contains a $+1$ term regardless of how small $\partial f/\partial x$
 is, so gradients have an unobstructed path back to the embeddings no matter
 how deep the stack — no vanishing-gradient bottleneck from depth alone.
 
-`GPT.configure_optimizer` (`model.py:221–237`) hands those accumulated
+`GPT.configure_optimizer` (`model.py:274–290`) hands those accumulated
 gradients to **AdamW**: for each parameter it keeps a running average of the
 gradient (first moment, "momentum") and of the squared gradient (second
 moment), uses the ratio of the two to give every parameter its own adaptive
@@ -458,7 +460,7 @@ parameter's own value *directly*, decoupled from the gradient-based update
 (unlike plain Adam with L2 regularization folded into the gradient). Decay is
 applied only to parameters with $\ge 2$ dimensions — the big matmul matrices
 — never to LayerNorm's $\gamma/\beta$ or to biases, per the `decay` /
-`no_decay` split at `model.py:231–232`.
+`no_decay` split at `model.py:284–285`.
 
 ## 8. Parameter count as a formula
 
@@ -468,7 +470,7 @@ shapes, entirely determined by `ModelConfig`. Writing $V = 15$
 (`n_layer`):
 
 **Embeddings** — `wte` and `wpe` (`lm_head` is tied to `wte`, contributing
-no separate parameters, `model.py:163`):
+no separate parameters, `model.py:204`):
 
 $$
 N_{\text{emb}} = \underbrace{V \cdot C}_{\text{wte, tied}} + \underbrace{P \cdot C}_{\text{wpe}}

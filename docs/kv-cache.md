@@ -40,7 +40,7 @@ att = (q @ k.transpose(-2, -1)) / math.sqrt(hs)          # (B, nh, T, S)
 att = att.masked_fill(self.causal_mask[:, :, S - T : S, :S] == 0, ...)
 ```
 
-The mask slice is the elegant part: query row `i` sits at absolute
+The mask slice is the key line: query row `i` sits at absolute
 position `S - T + i`, so `causal_mask[S-T:S, :S]` is always the right
 window. Uncached, `S == T` and it collapses to the familiar `[:T, :T]`;
 for a single cached query it selects a row of all-ones — no masking,

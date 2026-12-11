@@ -64,7 +64,7 @@ Each stage maps one-to-one onto its production counterpart:
 
 ## How the code fits together
 
-Eleven small modules, no framework, no magic. Arrows mean "imports from":
+Sixteen small modules, no framework. Arrows mean "imports from":
 
 ```mermaid
 flowchart TD
@@ -80,6 +80,10 @@ flowchart TD
     play["play.py"]
     sample["sample.py"]
     attn["inspect_attention.py"]
+    arena["arena.py<br/><i>lab tool</i>"]
+    rl["rl.py<br/><i>lab tool</i>"]
+    lookup["baseline_lookup.py<br/><i>lab tool</i>"]
+    plot["plot_loss.py<br/><i>lab tool, standalone</i>"]
 
     game --> solver
     game --> tokenizer
@@ -95,7 +99,19 @@ flowchart TD
     utils --> sample
     utils --> attn
     solver --> evaluate
-    solver --> play
+    play --> arena
+    evaluate --> arena
+    utils --> arena
+    game --> rl
+    model --> rl
+    tokenizer --> rl
+    utils --> rl
+    dataset --> lookup
+    evaluate --> lookup
+    game --> lookup
+    solver --> lookup
+    tokenizer --> lookup
+    utils --> lookup
 ```
 
 The one deliberate asymmetry: `game.py` and `solver.py` know nothing about
@@ -136,19 +152,20 @@ sequenceDiagram
 ## What it learns — the headline numbers
 
 Measured, not vibes (chapter [07](07-evaluation.md) explains every metric;
-training is seeded, so your numbers will match closely):
+training is seeded but not bit-reproducible across platforms and torch
+versions, so expect your numbers to differ somewhat):
 
 | Metric | after pretraining | after finetuning |
 | ------ | ----------------: | ---------------: |
-| Top-choice is a legal move (held-out) | 100.0% | 99.5% |
-| Free-running legality (first try) | 99.8% | 98.8% |
-| vs random player, win rate | 41.8% | 79.2% |
-| vs perfect solver, draw rate | 0% | 61.0% |
-| Chooses a solver-optimal move | 70.3% | 86.5% |
+| Top-choice is a legal move (held-out) | 100.0% | 99.8% |
+| Free-running legality (first try) | 99.6% | 99.3% |
+| vs random player, win rate | 45.0% | 79.2% |
+| vs perfect solver, draw rate | 8.5% | 56.0% |
+| Chooses a solver-optimal move | 71.7% | 86.0% |
 
 The story these numbers tell is the story of modern LLMs: **pretraining
 teaches form** (the model plays 100% legally but only imitates the
-*average* game), **finetuning teaches intent** (79% wins vs random; 61%
+*average* game), **finetuning teaches intent** (79% wins vs random; 56%
 draws against the perfect solver — and a draw is the theoretical ceiling
 of this game). Even the small legality dip after finetuning mirrors the
 real-world "alignment tax".
@@ -164,9 +181,9 @@ cd llm-ecosphere
 make setup      # create .venv and install torch + pytest
 make test       # unit tests
 make data       # enumerate every game        (seconds)
-make pretrain   # learn the rules             (~2 min CPU)
-make finetune   # learn to play well          (~1 min CPU)
-make eval       # measure what it learned     (seconds)
+make pretrain   # learn the rules             (a few minutes on a laptop CPU)
+make finetune   # learn to play well          (a few minutes on a laptop CPU)
+make eval       # measure what it learned     (seconds to a minute or two)
 make play       # play against it!
 ```
 

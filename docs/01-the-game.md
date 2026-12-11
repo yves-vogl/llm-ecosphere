@@ -119,7 +119,7 @@ actual numbers of this world:
 | Draws (`results_all["#="]`) | 308 |
 | Root value (`root_value`) | "perfect play ends in a draw" |
 
-A few observations worth internalizing:
+Observations:
 
 - **1310 games is the entire language.** Not a sample — the complete set of
   every game that can possibly be played. There is no held-out distribution
@@ -152,7 +152,7 @@ A few observations worth internalizing:
 `Game` stores the board as one string per column, bottom to top:
 
 ```python
-stacks: list[str] = field(default_factory=lambda: ["", "", ""])
+stacks: list[str] = field(default_factory=lambda: ["" for _ in range(N)])
 ```
 
 `stacks == ["XO", "", "X"]` means A1=X, A2=O, C1=X. This representation makes
@@ -178,14 +178,15 @@ All winning lines are precomputed once, as 0-based `(column, row)`
 coordinates with row 0 at the bottom:
 
 ```python
-LINES: list[list[tuple[int, int]]] = (
-    [[(c, r) for r in range(N)] for c in range(N)]  # verticals
-    + [[(c, r) for c in range(N)] for r in range(N)]  # horizontals
-    + [[(i, i) for i in range(N)], [(i, N - 1 - i) for i in range(N)]]  # diagonals
-)
+LINES: list[list[tuple[int, int]]] = _win_segments()
 ```
 
-3 verticals + 3 horizontals + 2 diagonals = 8 lines. `Game.winner()` just
+`_win_segments(n, win)` scans every straight `win`-cell window; at the shipped
+N = WIN = 3 that is exactly the 8 classic lines (3 verticals + 3 horizontals +
+2 diagonals), which a hand-written version would spell out as
+`[[(c, r) for r in range(N)] for c in range(N)]` (verticals), the same with
+the loops swapped (horizontals) and the two diagonals.
+ `Game.winner()` just
 checks whether any line is uniformly one piece. All four line orientations
 are covered by dedicated tests in `tests/test_game.py` (`test_vertical_win`
 through `test_anti_diagonal_win`), plus `test_o_can_win_too` to make sure the
@@ -212,8 +213,8 @@ caught by the physics, never silently absorbed.
 The solver operates on an immutable mirror of the game state:
 
 ```python
-State = tuple[str, str, str]
-EMPTY: State = ("", "", "")
+State = tuple[str, ...]
+EMPTY: State = ("",) * N
 ```
 
 Same stacks idea, but a tuple of strings — hashable, so `functools.lru_cache`
@@ -371,8 +372,7 @@ imitated. Both sides are generated (`enumerate_expert_games("X")` plus
 
 ## Why exactness matters
 
-It is worth pausing on what the solver buys us, because it shapes every
-chapter that follows:
+The solver buys us three things:
 
 1. **Ground truth for data.** The finetuning corpus is optimal by
    construction, not "pretty good heuristic play."

@@ -1,7 +1,7 @@
 # Lab report: the mirror dedup
 
 > **Spoiler warning.** This chapter is a worked solution of
-> [exercise 2](08-exercises.md#2-mirror-symmetry-augmentation-in-reverse).
+> [exercise 2](08-exercises.md#2-mirror-symmetry-augmentation-in-reverse--30-minutes).
 > If you have not tried it yourself yet, go do that first — the exercise is
 > the point, this report is the answer key.
 

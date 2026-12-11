@@ -41,8 +41,8 @@ self-play games (vs random, vs solver) is affected. Temperature is a
 strength knob here, not a legality or agreement knob.
 
 Swept `T` in `{0, 0.3, 0.7, 1.0, 1.5}` on both finetuned checkpoints, eval
-seed 0, 400 games vs random and 200 vs the optimal solver per point — 20
-evaluation runs in total.
+seed 0, 400 games vs random and 200 vs the optimal solver per point — 10
+evaluation runs in total (each with a vs-random and a vs-solver match set).
 
 ## The T=0 anchor
 

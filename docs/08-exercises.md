@@ -11,10 +11,10 @@ gitignored but reproducible — training is seeded):
 
 | metric | pretrain (`runs/eval_pretrain.json`) | finetune (`runs/eval.json`) |
 |---|---|---|
-| argmax legal (teacher-forced) | 100.0% | 99.5% |
-| clean self-play games | 98.0% | 90.5% |
-| optimal-move rate | 70.3% | 86.5% |
-| vs optimal solver W/D/L | 0 / 0 / 100% | 0 / 61% / 39% |
+| argmax legal (teacher-forced) | 100.0% | 99.8% |
+| clean self-play games | 97.0% | 94.0% |
+| optimal-move rate | 71.7% | 86.0% |
+| vs optimal solver W/D/L | 0 / 8.5% / 91.5% | 0 / 56% / 44% |
 
 Every exercise states the files to touch, a difficulty tag
 (**30 minutes** / **an afternoon** / **a weekend**), and a hint — not a
@@ -50,7 +50,10 @@ only if *both* characters form a legal cell.
 **Files.** `minillm/tokenizer.py`, `minillm/config.py`; the consumers
 `minillm/utils.py` (`next_token_logits`), `minillm/evaluate.py` and
 `minillm/play.py` all assume one token per move and will need a
-move-assembly step.
+move-assembly step. (A worked solution ships as `CharTokenizer` with the
+`tokens_per_move` / `encode_move` interface and the move-assembly helpers in
+`utils.py`; compare with [09](09-char-tokenizer-lab.md) after your own
+attempt.)
 
 **Hint.** Keep the `encode_game(moves, result)` interface intact and hide the
 character splitting inside the tokenizer — then `dataset.build_tensors` works
@@ -137,11 +140,13 @@ argmax, i.e. temperature 0. `minillm/play.py` defaults to `--temperature 0.7`.
 Someone is leaving strength on the table. Who?
 
 **Task.** Add a `--temperature` flag to `evaluate.py` that makes
-`model_move_strict` sample instead of argmax (borrow the `sample()` closure
-from `model_move` in `play.py`). Sweep 0, 0.3, 0.7, 1.0, 1.5 and tabulate
+`model_move_strict` sample instead of argmax (borrow the temperature sampling in
+`play.model_move`'s `sample_legal`). Sweep 0, 0.3, 0.7, 1.0, 1.5 and tabulate
 `win_rate` vs random and `draw_rate` vs the optimal solver.
 
-**Files.** `minillm/evaluate.py` only.
+**Files.** `minillm/evaluate.py` only. (A worked version now ships as
+`evaluate --temperature`; measure your own first, then compare with the
+[temperature-sweep lab](temperature-sweep.md).)
 
 **Hint.** Expect a monotone story for strength and the opposite story for
 variety: at temperature 0 the model plays its single favourite game over and
@@ -158,9 +163,9 @@ over. Cross-check with `python -m minillm.sample --temperature 1.5` — watch
 
 ## 5. Implement a KV cache in `generate()` — *a weekend*
 
-**Motivation.** `minillm/model.py` says it out loud: the attention is "the
-naive, readable one (no FlashAttention, no KV cache)". Each of the up-to-12
-steps in `GPT.generate` re-runs the *entire* prefix through all four blocks —
+**Motivation.** `minillm/model.py` says it out loud: the attention is "intentionally
+the naive, readable one (no FlashAttention)". Before the opt-in cache, each of
+the up-to-12 steps in `GPT.generate` re-ran the *entire* prefix through all four blocks —
 O(T²) work per token where O(T) suffices. At T ≤ 12 nobody cares; the point
 is that after this exercise you will never again nod vaguely when someone
 says "KV cache".
@@ -299,7 +304,7 @@ that you understand how the pieces connect.
   `N`/`COLS` as well.)
 - `minillm/tokenizer.py`: `MOVE_TOKENS` grows to 16 automatically (it is
   computed from `COLS` and `N`), vocab 15 → 22, `MAX_GAME_TOKENS` 12 → 19.
-- `minillm/config.py`: `block_size` 16 → at least 19 (round up to 20 or 24;
+- `minillm/config.py`: `block_size` 16 → at least 18 (round up to 20 or 24;
   a `--block-size` flag exists on `minillm.train`).
 - `minillm/solver.py`: `State`/`EMPTY` are already `N`-tuples. The
   algorithms are unchanged — but check `negamax.cache_info().currsize`
@@ -328,7 +333,7 @@ own attempt.
 ## 10. An RL stage: REINFORCE self-play after SFT — *a weekend*
 
 **Motivation.** The pipeline stops at SFT, and the eval table shows the
-ceiling: 86.5% optimal-move rate, 39% losses against the solver. Imitation
+ceiling: 86.0% optimal-move rate, 44% losses against the solver. Imitation
 can only be as good as its data and its coverage. The missing third stage of
 the modern pipeline is reinforcement learning: let the model play, and reward
 *outcomes* instead of imitating *moves*.
@@ -349,6 +354,8 @@ REINFORCE loop on top of the finetuned checkpoint:
 4. Small learning rate (start below finetuning's 2e-4), and evaluate with
    `minillm/evaluate.py` every few hundred games — vs both opponents, not
    just the training one.
+
+(A worked version ships as `minillm/rl.py`, `make model-rl-gambler`, measured in the [RL gambler lab](rl-gambler.md) — build your own first.)
 
 **Reward hacking — read before training.** REINFORCE maximizes whatever you
 measure, not what you meant. Concrete failure modes at this scale: reward the
@@ -381,11 +388,6 @@ That is one batched forward instead of bookkeeping during generation.
 
 ## Where to go from here
 
-If you climbed the whole ladder you have touched every file in `minillm/` and
-rebuilt every stage of the pipeline at least once. The repo is now yours:
-the same scaffolding — enumerable world, exact solver, behavioural evals —
-carries any small combinatorial game you care about.
-
 Exercise 1 has a worked lab report with measured results in
 [09 — the character-tokenizer lab](09-char-tokenizer-lab.md) — read it
 *after* your own attempt; it spoils the fun otherwise. And when you wonder
@@ -393,5 +395,4 @@ why all of this runs on a CPU while the real thing needs a datacenter,
 [10 — Why GPUs?](10-gpu-cuda.md) connects this repo's matmuls to the
 hardware story (CUDA included).
 
-Next: back to [00 — Overview](00-overview.md), which reads differently the
-second time.
+Next: back to [00 — Overview](00-overview.md).

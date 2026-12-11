@@ -229,10 +229,10 @@ training it — forward passes only, no gradients or weight updates. For a
 language model this means the autoregressive loop: encode a prompt, get a
 distribution over the next token, sample or pick one, repeat.
 
-**In this repo:** `next_token_logits` in `minillm/utils.py` and
+**In this repo:** `next_token_logits` and the move-picking helpers in `minillm/utils.py`, and
 `GPT.generate()` in
 [`minillm/model.py`](https://github.com/yves-vogl/llm-ecosphere/blob/main/minillm/model.py)
-are the shared plumbing behind `play.py`, `sample.py`, and `evaluate.py`.
+are the shared plumbing behind `play.py`, `arena.py`, `sample.py`, and `evaluate.py`.
 See [06 — Inference](06-inference.md).
 
 ## K
@@ -292,7 +292,7 @@ SFT, the "other side" of a conversation — here, the opponent's moves.
 (`minillm/dataset.py`) are skipped by `ignore_index=-1` in
 [`minillm/model.py`](https://github.com/yves-vogl/llm-ecosphere/blob/main/minillm/model.py).
 The same `-1` masks `<pad>` always, and, when `expert_only=True`, every
-opponent move. See [05 — Training](05-training.md).
+opponent move (and with `winner_only=True`, every losing-side move). See [05 — Training](05-training.md).
 
 ## O
 
@@ -344,7 +344,7 @@ model knows about the situation must be inferable from the prompt alone.
 
 **In this repo:** the prompt is the move history so far. `encode_prompt` in
 `minillm/tokenizer.py` wraps it as `<bos>` plus the moves played;
-`next_token_logits` builds exactly this prompt on every turn of `play.py`.
+`utils.py`'s helpers call it on every turn of `play.py`.
 See [06 — Inference](06-inference.md).
 
 ## R
@@ -369,11 +369,9 @@ production assistants: humans rank model outputs, a reward model learns
 those preferences, and the base model is optimized with reinforcement
 learning to produce outputs the reward model scores highly.
 
-**In this repo:** not implemented. The pipeline stops at SFT-style
-finetuning — no reward model, no RL loop. Exercise 10 in
-[08 — Exercises](08-exercises.md) sketches a REINFORCE self-play stage on
-top of the finetuned checkpoint as a "what's missing" exercise, not
-something the codebase runs.
+**In this repo:** no reward model and no human feedback, but the RL half
+exists: `minillm/rl.py` runs REINFORCE self-play against a random opponent
+with an exact engine reward ([RL gambler lab](rl-gambler.md)).
 
 ## S
 
@@ -386,7 +384,7 @@ flattens, 0 means "always argmax." Top-k keeps only the k highest-probability
 tokens before sampling, cutting the long tail.
 
 **In this repo:** implemented in `GPT.generate()`
-(`minillm/model.py`). `evaluate.py` uses temperature 0, `play.py` defaults
+(`minillm/model.py`). `evaluate.py` defaults to temperature 0 (`--temperature` samples instead), `play.py` defaults
 to 0.7, `sample.py` to 1.0 — the raw learned distribution. See
 [06 — Inference](06-inference.md).
 

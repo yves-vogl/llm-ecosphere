@@ -2,7 +2,7 @@
 
 This is the core chapter. We walk through `minillm/model.py` top to bottom
 with the actual tensor shapes this project runs at. Everything else in the
-pipeline — data, training, evaluation — exists to feed and measure the ~300
+pipeline — data, training, evaluation — exists to feed and measure the ~380
 lines in this file.
 
 The fixed shapes, from `minillm/config.py` (`ModelConfig`):
@@ -66,8 +66,8 @@ After the embeddings, the tensor `x` of shape `(B, T, 128)` is the *residual
 stream*. Every block reads from it and adds its contribution back:
 
 ```python
-def forward(self, x, record_attn=False):
-    x = x + self.attn(self.ln_1(x), record_attn=record_attn)
+def forward(self, x, record_attn=False, kv_cache=None):
+    x = x + self.attn(self.ln_1(x), record_attn=record_attn, kv_cache=kv_cache)
     x = x + self.mlp(self.ln_2(x))
     return x
 ```
@@ -128,9 +128,12 @@ same column).
 
 ```python
 att = (q @ k.transpose(-2, -1)) / math.sqrt(hs)
-att = att.masked_fill(self.causal_mask[:, :, :T, :T] == 0, float("-inf"))
+att = att.masked_fill(self.causal_mask[:, :, S - T : S, :S] == 0, float("-inf"))
 att = F.softmax(att, dim=-1)
 ```
+
+(`S` is the number of keys; without a cache `S == T` and this is the familiar
+`[:T, :T]` slice.)
 
 `q @ k^T` gives `(B, 4, T, T)`: for every head, a T×T matrix of raw
 compatibility scores between every query position and every key position.
@@ -293,7 +296,7 @@ thanks to the causal mask every position is simultaneously a training example
 — predicting `targets[b, t]` from `idx[b, :t+1]`. One forward pass over a
 12-token game yields up to 12 next-token predictions. The `ignore_index=-1`
 argument is load-bearing for this project: any target set to −1 contributes
-zero loss. That is how `<pad>` positions are excluded, and — crucially, in
+zero loss. That is how `<pad>` positions are excluded, and — in
 finetuning — how *opponent moves* are masked out so the model is only graded
 on its own side's decisions (chapter 05).
 
@@ -311,8 +314,9 @@ logits, pick a token, append, repeat. The knobs:
   before sampling.
 - `top_k` → keep only the k most likely tokens, drop the rest to −∞.
 - `allowed_ids` → hard whitelist; anything else is set to −∞ before
-  sampling. This powers the "strict" play mode where only legal moves are
-  permitted (chapter 07).
+  sampling. This is single-token legality masking; the strict play/eval modes
+  instead rank whole moves via `utils.legal_move_logprobs`, which also covers
+  the char tokenizer's two-token moves.
 - `stop_id` → end early, normally on `<eos>`.
 
 Note the whitelist and the mask reuse the same trick as causal masking:

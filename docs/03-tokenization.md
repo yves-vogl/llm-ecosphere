@@ -80,8 +80,9 @@ Tokenizing one move as one token is a **word-level** tokenizer: the atomic
 units of the language (moves, results) map one-to-one onto tokens. Two
 alternatives were on the table:
 
-- **Character-level** (`"B"`, `"1"`, `" "`, ...): the vocabulary would be
-  even smaller, but the model would have to spend capacity learning that
+- **Character-level** (`CharTokenizer`, 13 tokens, selectable with
+  `--tokenizer char`; worked and measured in
+  [09](09-char-tokenizer-lab.md)): the vocabulary is even smaller, but the model would have to spend capacity learning that
   characters group into moves — that `"B"` is always followed by a digit,
   that `"B4"` is not a thing. The module docstring in
   `minillm/tokenizer.py` calls this out explicitly: it is a fine exercise
@@ -121,7 +122,7 @@ the alternative policy explicit — fail loudly:
 ```python
 def encode(self, tokens: list[str]) -> list[int]:
     """Token strings -> ids. Unknown tokens raise (no <unk> here:
-    in a 15-token world an unknown token is always a bug)."""
+    in a world this small an unknown token is always a bug)."""
 ```
 
 The language is closed: every legal move and every outcome has a token.
@@ -164,8 +165,8 @@ Three tokens carry no game meaning; they are sequence plumbing:
 The `Tokenizer` class is two dictionaries and a handful of helpers:
 
 ```python
-self.token_to_id = {tok: i for i, tok in enumerate(VOCAB)}
-self.id_to_token = {i: tok for i, tok in enumerate(VOCAB)}
+self.token_to_id = {tok: i for i, tok in enumerate(self.vocab)}
+self.id_to_token = {i: tok for i, tok in enumerate(self.vocab)}
 ```
 
 `encode` maps token strings to ids, `decode` maps back, and `encode_game`
@@ -174,7 +175,7 @@ wraps a complete game in the sequence frame:
 ```python
 def encode_game(self, moves: list[str], result: str) -> list[int]:
     """A complete game -> <bos> moves result <eos> as ids."""
-    return self.encode([BOS] + list(moves) + [result, EOS])
+    return self.encode_prompt(list(moves)) + self._result_ids(result) + [self.eos_id]
 ```
 
 Concretely, the five-move X win from the docstring:
@@ -190,9 +191,10 @@ encode_game(["B1", "A1", "B2", "C1", "B3"], "#X")
 Round-tripping is exact and tested
 (`tests/test_tokenizer.py::test_roundtrip`), and helper properties expose
 convenient id groups: `move_ids` (the nine cell tokens) and `result_ids`
-(the three outcomes) — currently exercised only by the tests; the evaluator
-instead builds its own legal-move id list per position with
-`tokenizer.encode(game.legal_moves())`.
+(the three outcomes). The predicates `is_move_id` and `is_result_id` drive the
+SFT loss mask in `build_tensors` and the `p` display in `play.py`; `result_ids`
+feeds the lookup baseline. Move assembly for evaluation goes through
+`encode_move` inside `utils.legal_move_logprobs`.
 
 The tokenizer also persists itself: `save` writes `token_to_id` as JSON,
 `load` reads it back and asserts it matches the code —
@@ -231,8 +233,7 @@ y = torch.full((len(games), block_size), -1, dtype=torch.long)
   ```
 
   (`minillm/model.py`). Padding positions after the last real input token
-always keep `-1`
-  targets — the model is never rewarded for predicting filler. During
+  always keep `-1` targets — the model is never rewarded for predicting filler. During
   finetuning, `expert_only=True` reuses the *same* mechanism for a second
   purpose: opponent moves also keep `-1`, so the model only imitates the
   solver's side (covered in `docs/05-training.md`).
@@ -253,8 +254,11 @@ attention mask, not the loss mask. From `minillm/model.py`:
 ```python
 mask = torch.tril(torch.ones(config.block_size, config.block_size))
 ...
-att = att.masked_fill(self.causal_mask[:, :, :T, :T] == 0, float("-inf"))
+att = att.masked_fill(self.causal_mask[:, :, S - T : S, :S] == 0, float("-inf"))
 ```
+
+(`S` is the number of keys; without a cache `S == T` and this is the familiar
+`[:T, :T]` slice.)
 
 The lower-triangular mask means position `t` attends only to positions
 `<= t`. Pad tokens sit strictly *after* the last real input token — the

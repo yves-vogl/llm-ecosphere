@@ -8,27 +8,22 @@ works; this page only gets you *playing*.
 
 ## Get a model — two ways
 
-### Download it (coming soon)
+### Download it
 
-The intended one-click path is a pretrained model attached to a [GitHub
-Release](https://github.com/yves-vogl/llm-ecosphere/releases) — download
-`model.pt`, point `--ckpt` at it, and skip training entirely.
+Each [GitHub Release](https://github.com/yves-vogl/llm-ecosphere/releases)
+attaches the model zoo (`base-move.pt`, `expert-move.pt`, `gambler-move.pt`
+and the `-char` variants, each with an `-eval.json`). Download a `.pt` and
+point `--ckpt` (play) or `--model` (arena) at it; no training needed.
 
-**This isn't wired up yet.** The automated model zoo (a CI workflow that
-trains the base, expert and gambler checkpoints and attaches them to each
-release) is still being built. Check the
-[Releases page](https://github.com/yves-vogl/llm-ecosphere/releases) — once
-it ships, this section will point you straight at the file to grab. Until
-then, use the path below; it takes a few minutes and runs on a plain
-laptop CPU.
+### Train it yourself
 
-### Train it yourself (works today)
+The alternative takes a few minutes and runs on a plain laptop CPU.
 
 ```bash
 make setup      # create .venv and install torch + pytest
 make data       # enumerate every game        (seconds)
-make pretrain   # learn the rules             (~2 min CPU)
-make finetune   # learn to play well          (~1 min CPU)
+make pretrain   # learn the rules             (a few minutes on a laptop CPU)
+make finetune   # learn to play well          (a few minutes on a laptop CPU)
 ```
 
 That's it — `runs/finetune/model.pt` now exists, and every command below
@@ -71,7 +66,7 @@ game figures out the landing row for you.
 
 ## The flagship demo: beat the gambler, fail to beat the expert
 
-This is the single most convincing five minutes in the repo, and it needs
+This is the quickest way to see the difference between the two objectives, and it needs
 both checkpoints from above.
 
 **Beat the gambler.** It was finetuned to imitate whoever *won* each
@@ -99,16 +94,16 @@ ends in a draw — nobody can force a win against a truly optimal opponent.
 The two checkpoints were finetuned toward opposite goals from that same
 fact:
 
-- The **expert** was finetuned on solver-optimal games with the losing
-  side's moves masked out of the loss — it imitates the solver-approved
-  side only. It agrees with the solver's own choice of move 86.5% of the
-  time and, in a 200-game match against the actual solver, draws 61% of
+- The **expert** was finetuned on solver-optimal games with the
+  opponent's moves masked out of the loss — it imitates only the solver's side.
+  It agrees with the solver's own choice of move 86.0% of the
+  time and, in a 200-game match against the actual solver, draws 56% of
   games (`runs/eval.json`). Against a human it plays well enough that a
   slip on your side gets punished the way its 79.2% win rate against a
   random player suggests — so treat a draw as a good result, and expect
   a loss if you make a mistake it can see. It is not literally
   mathematically invincible (the perfect solver itself still beats it in
-  the other 39% of games by finding its rare non-optimal moves), but
+  the other 44% of games by finding its rare non-optimal moves), but
   finding those requires solver-level precision most human opponents
   won't bring to the board.
 - The **gambler** was finetuned the opposite way: on decisive games only
@@ -117,7 +112,7 @@ fact:
   only draws the solver 30% of the time (losing the other 70%), and it is
   exploitable enough that it loses 21.5% of its games even against a
   *random* mover (`runs/exp-gambler-move/eval.json`) — the expert loses
-  only 6.2% of those. A model that occasionally loses to random moves is
+  only 7.0% of those. A model that occasionally loses to random moves is
   not going to hold up against a human looking for the trap.
 
 Same architecture, same size, same training pipeline — the only

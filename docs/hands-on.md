@@ -3,8 +3,8 @@
 The fastest way to understand a system is to perturb it and observe what
 changes. That is normally bad advice for a language model — a real
 pretraining run costs months of GPU time, so nobody "just tries" flipping a
-knob to see what happens. This repo is different: `make pretrain` finishes
-in about 2 minutes on a laptop CPU and `make finetune` in about 1 (see the
+knob to see what happens. This repo is different: `make pretrain` and
+`make finetune` each take a few minutes on a laptop CPU (see the
 README's quickstart), and every claim about what the model
 learned has a ground-truth answer via the exact solver. That combination —
 cheap to rebuild, cheap to verify — makes "change it and measure it" a
@@ -41,7 +41,7 @@ pretrained starting point — only *what the model is taught to imitate*
 changes. `minillm/train.py` supports two finetuning objectives:
 
 - **`expert`** (the default) — imitates the solver's optimal moves, with the
-  opponent's moves masked out of the loss. Minimax-optimal, unbeatable.
+  opponent's moves masked out of the loss. Minimax-optimal, near-optimal in practice.
 - **`gambler`** — imitates the *winning* side of decisive games from the
   full enumeration (draws dropped), with the *losing* side's moves masked
   out instead. This imitates whoever happened to win — aggressive,
@@ -50,7 +50,7 @@ changes. `minillm/train.py` supports two finetuning objectives:
 ### The change and the rebuild
 
 ```bash
-make finetune         # the expert objective — ~1 min CPU
+make finetune         # the expert objective — a few minutes on a laptop CPU
 make model-gambler     # the gambler objective — writes runs/exp-gambler-move
 ```
 
@@ -76,8 +76,8 @@ The expert model, holding the theoretical ceiling against perfect play:
 ```
 runs/finetune/model.pt  vs  solver (perfect negamax)   |   200 games   |   model plays: strict argmax
   win     0 / 200   (  0.0%)
-  draw  122 / 200   ( 61.0%)
-  loss   78 / 200   ( 39.0%)
+  draw  112 / 200   ( 56.0%)
+  loss   88 / 200   ( 44.0%)
 ```
 
 The gambler model, losing most games to the same perfect opponent:
@@ -91,7 +91,7 @@ runs/exp-gambler-move/model.pt  vs  solver (perfect negamax)   |   200 games   |
 
 Neither model ever *wins* — the solver proved the game is a draw with
 perfect play, so a perfect opponent cannot be beaten, only matched or lost
-to. The expert model draws 61% of the time (matching `runs/eval.json`); the
+to. The expert model draws 56% of the time (matching `runs/eval.json`); the
 gambler model, trained on exactly the same *amount* of supervision but on
 whoever-won rather than whoever-played-optimally, loses 70% of the time. If
 you want the second half of the picture, `.venv/bin/python -m minillm.evaluate --ckpt runs/exp-gambler-move/model.pt`
@@ -138,7 +138,7 @@ The full measured comparison already lives in
 — read it after your own run, it is written as a spoiler. The headline
 number: after finetuning, the character-level model draws against the
 perfect solver **95% of the time**, versus **61%** for the move-level
-model — a large jump in robustness against the strongest possible opponent,
+model (both measured in that lab, before the v0.3.0 held-out correction) — a large jump in robustness against the strongest possible opponent,
 at the cost of a lower win rate against a random one (68.8% vs 79.2%).
 Legality does *not* get worse with the harder tokenizer, which is the
 counter-intuitive result the lab report spends most of its length
@@ -180,7 +180,9 @@ guide reaches a non-default model.)
 
 ### What you should see
 
-Comparing against the 4-head pretrain baseline from the README:
+Comparing against the 4-head pretrain baseline measured in the same
+ablation run (pre-v0.3.0 evaluation, so it differs slightly from the
+README's current reference table):
 
 | metric | 4 heads (baseline) | 1 head |
 |---|---:|---:|
@@ -221,8 +223,9 @@ finetune` left it.
 
 ### What you should see
 
-Strict argmax (temperature 0, the README's baseline) draws 61.0% of the
-time against the solver and loses 39.0%. Sampling at temperature 1.5:
+Strict argmax (temperature 0) drew 61.0% of the time against the solver
+and lost 39.0% in the earlier reference run this section was measured on
+(the README's current reference run draws 56.0%). Sampling at temperature 1.5:
 
 ```
 runs/finetune/model.pt  vs  solver (perfect negamax)   |   200 games   |   model plays: sampled @ T=1.5

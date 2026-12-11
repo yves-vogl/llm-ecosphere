@@ -14,6 +14,12 @@ pipeline exists here in miniature:
     evaluate.py  behavioural metrics
     play.py      interactive human-vs-model games
     inspect_attention.py  look inside the model's heads
+    config.py    ModelConfig (the architecture's few numbers)
+    utils.py     device/seed/checkpoint helpers + move assembly
+    arena.py     model vs human / random / solver / model
+    rl.py        REINFORCE self-play (exercise 10)
+    baseline_lookup.py  lookup-table baseline (exercise 7)
+    plot_loss.py loss curves (exercise 6)
 
 Read docs/00-overview.md for the guided tour.
 """

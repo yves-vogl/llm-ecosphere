@@ -63,9 +63,9 @@ Everything runs on plain CPU.
 make setup      # create .venv and install torch + pytest
 make test       # run the unit test suite
 make data       # enumerate every game        (seconds)
-make pretrain   # learn the rules             (minutes on CPU)
-make finetune   # learn to play well          (~2 min CPU)
-make eval       # measure what it learned     (seconds)
+make pretrain   # learn the rules             (a few minutes on a laptop CPU)
+make finetune   # learn to play well          (a few minutes on a laptop CPU)
+make eval       # measure what it learned     (seconds to a minute or two)
 make play       # play against it!
 ```
 
@@ -91,21 +91,30 @@ python3.12 -m venv .venv
 ## Results
 
 Measured with `python -m minillm.evaluate` (see `runs/eval_pretrain.json`
-and `runs/eval.json`; your numbers will match closely — training is seeded):
+and `runs/eval.json`). The numbers below come from the default recipe
+(`make pretrain`, `make finetune`, default seeds) on torch 2.15, macOS arm64.
+The finetuned teacher-forced row uses the 105 held-out games left after
+excluding the 26 the finetuning stage trained on (861 positions; pretrained:
+131 games, 1,062 positions). Training is seeded but not bit-reproducible across
+platforms and torch versions, so expect your numbers to differ somewhat. For
+example, the model zoo that CI trained for v0.2.0 reaches 76.5% draws against
+the solver, where this table shows 56.0%. Which differences are noise and
+which are real is worked out in the
+[multi-seed section](docs/09-char-tokenizer-lab.md#multi-seed-which-of-these-numbers-survive-a-reseed):
 
 | Metric                                   | after pretraining | after finetuning |
 | ---------------------------------------- | ----------------: | ---------------: |
-| Top-choice is a legal move (held-out)    |            100.0% |            99.5% |
-| Free-running legality (first try)        |             99.8% |            98.8% |
+| Top-choice is a legal move (held-out)    |            100.0% |            99.8% |
+| Free-running legality (first try)        |             99.6% |            99.3% |
 | Predicts the correct result token        |             99.2% |           100.0% |
-| vs random player, win / draw / loss      |  41.8 / 20.2 / 38.0% | 79.2 / 14.5 / 6.2% |
-| vs perfect solver, win / draw / loss     |     0 / 0 / 100%  |  0 / 61.0 / 39.0% |
-| Chooses a solver-optimal move            |             70.3% |            86.5% |
+| vs random player, win / draw / loss      |  45.0 / 16.5 / 38.5% | 79.2 / 13.8 / 7.0% |
+| vs perfect solver, win / draw / loss     |     0 / 8.5 / 91.5%  |  0 / 56.0 / 44.0% |
+| Chooses a solver-optimal move            |             71.7% |            86.0% |
 
 The story these numbers tell is the story of modern LLMs: **pretraining
 teaches form** (the model plays 100% legally but only imitates the *average*
 game — near coin-flip vs a random opponent), **finetuning teaches intent**
-(79% wins vs random; 61% draws against the perfect solver, and a draw is the
+(79% wins vs random; 56% draws against the perfect solver, and a draw is the
 theoretical ceiling). Even the tiny legality dip after finetuning mirrors the
 real-world "alignment tax".
 
@@ -145,6 +154,10 @@ minillm/
   sample.py      free-running generation + transcript verification
   evaluate.py    behavioural metrics
   play.py        interactive play
+  arena.py       one harness: model vs human / random / solver / another model
+  rl.py          REINFORCE self-play "RL gambler" (exercise 10)
+  baseline_lookup.py  no-learning lookup-table baseline (exercise 7)
+  plot_loss.py   train/val loss curves from log.csv as SVG (exercise 6; needs matplotlib)
   inspect_attention.py  print attention heads
   utils.py       device, seeding, checkpoint loading
 tests/           the test suite: rules, solver, tokenizers, masking, causality, arena
