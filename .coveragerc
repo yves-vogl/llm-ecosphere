@@ -1,18 +1,13 @@
-# Coverage scope for the CI gate: the core library. The CLI entry points
-# below need trained checkpoints (train/evaluate/sample/inspect_attention/
-# arena) or a terminal (play, and arena --vs human) — they are exercised by
-# the pipeline itself (`make all`), the arena's own hermetic tests, and the
-# CI corpus smoke test, not by full unit coverage. Including their
-# interactive and checkpoint-loading paths would move the number with CLI
-# size instead of core-library test quality.
+# Coverage scope for the CI gate: every module in minillm/ except the three
+# below, which are omitted because they need a terminal or matplotlib:
+#   play.py              interactive terminal game loop
+#   inspect_attention.py renders attention maps with matplotlib
+#   plot_loss.py         renders loss curves with matplotlib
+# Everything else is measured, including the non-interactive main() entry
+# points, which tests/test_cli.py runs against a tiny hermetic checkpoint.
+# arena.py's interactive human-vs-model path is measured but not exercised.
 [run]
 omit =
-    minillm/train.py
-    minillm/evaluate.py
     minillm/play.py
-    minillm/sample.py
     minillm/inspect_attention.py
-    minillm/arena.py
-    minillm/rl.py
     minillm/plot_loss.py
-    minillm/baseline_lookup.py

@@ -75,3 +75,24 @@ def test_full_split_loss_raises_when_no_target_exists():
     x, y = make_batch()
     with pytest.raises(ValueError):
         train.full_split_loss(model, x, torch.full_like(y, -1), batch=1)
+
+
+# ----------------------------------------------------------------------
+# lr_at: linear warmup, cosine decay
+# ----------------------------------------------------------------------
+LR = {"max_steps": 100, "max_lr": 1e-3, "warmup": 10, "min_lr": 1e-4}
+
+
+def test_lr_warmup_is_linear_and_peaks_at_max_lr():
+    warm = [train.lr_at(s, **LR) for s in range(LR["warmup"])]
+    diffs = [b - a for a, b in zip(warm, warm[1:], strict=False)]
+    assert all(d == pytest.approx(diffs[0]) for d in diffs)
+    assert warm[-1] == pytest.approx(LR["max_lr"])
+    # the first step after warmup starts the cosine at max_lr
+    assert train.lr_at(LR["warmup"], **LR) == pytest.approx(LR["max_lr"])
+
+
+def test_lr_decays_monotonically_to_min_lr():
+    tail = [train.lr_at(s, **LR) for s in range(LR["warmup"], LR["max_steps"] + 1)]
+    assert all(b <= a for a, b in zip(tail, tail[1:], strict=False))
+    assert tail[-1] == pytest.approx(LR["min_lr"])

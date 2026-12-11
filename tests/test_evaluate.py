@@ -4,13 +4,18 @@ Hermetic: corpora are written to a pytest tmp_path exactly the way
 `dataset.main` writes them, no data/ or runs/ directory is needed.
 """
 
+import random
+
 import pytest
 import torch
 
 from minillm.config import ModelConfig
 from minillm.dataset import (split_games, to_gambler_games, write_jsonl)
-from minillm.evaluate import (finetune_train_games, held_out_games,
-                              model_move_strict)
+from minillm.evaluate import (eval_expert_agreement, eval_matches,
+                              eval_on_val_games, eval_rollout_legality,
+                              finetune_train_games, held_out_games,
+                              model_move_strict, optimal_opponent,
+                              random_opponent)
 from minillm.game import Game, O, X
 from minillm.model import GPT
 from minillm.solver import enumerate_all_games, enumerate_expert_games
@@ -112,3 +117,60 @@ def test_sampled_strict_move_works_with_cpu_generator_on_accelerator(device_name
     device = torch.device(device_name)
     model = tiny_model().to(device)
     assert sampled_moves(model, device, seed=3) == sampled_moves(model, device, seed=3)
+
+
+# ----------------------------------------------------------------------
+# Evaluation loops (tiny untrained model: only invariants are asserted)
+# ----------------------------------------------------------------------
+CPU = torch.device("cpu")
+
+
+def test_eval_on_val_games_reports_rates_in_range(corpus):
+    _, all_games, _ = corpus
+    games = all_games[:3]
+    out = eval_on_val_games(tiny_model(), Tokenizer(), games, CPU)
+    assert out["positions"] == sum(len(g["moves"]) for g in games)
+    for key in ("argmax_legal_rate", "mean_legal_prob_mass",
+                "result_prediction_accuracy"):
+        assert 0.0 <= out[key] <= 1.0
+
+
+def test_eval_rollout_legality_is_reproducible_and_in_range():
+    a = eval_rollout_legality(tiny_model(), Tokenizer(), CPU, n_games=4, seed=1)
+    b = eval_rollout_legality(tiny_model(), Tokenizer(), CPU, n_games=4, seed=1)
+    assert a == b
+    assert a["games"] == 4
+    assert 0.0 <= a["first_try_legal_rate"] <= 1.0
+    assert 0.0 <= a["clean_game_rate"] <= 1.0
+
+
+@pytest.mark.parametrize("factory", [random_opponent, optimal_opponent])
+def test_eval_matches_rates_sum_to_one_and_repeat_per_seed(factory):
+    def run(seed):
+        return eval_matches(tiny_model(), Tokenizer(), CPU, factory, n_games=6,
+                            seed=seed, temperature=1.0)
+
+    out = run(5)
+    assert out["games"] == 6
+    assert out["win_rate"] + out["draw_rate"] + out["loss_rate"] == pytest.approx(1.0)
+    assert out == run(5)
+
+
+@pytest.mark.parametrize("factory", [random_opponent, optimal_opponent])
+def test_opponents_only_play_legal_moves(factory):
+    rng = random.Random(0)
+    policy = factory(rng)
+    for _ in range(5):
+        game = Game()
+        while not game.is_over():
+            move = policy(game)
+            assert move in game.legal_moves()
+            game.push(move)
+
+
+def test_eval_expert_agreement_counts_positions_and_is_a_rate():
+    out = eval_expert_agreement(tiny_model(), Tokenizer(), CPU, n_rollouts=5, seed=2)
+    assert out["positions"] > 0
+    assert 0.0 <= out["optimal_move_rate"] <= 1.0
+    assert out == eval_expert_agreement(tiny_model(), Tokenizer(), CPU,
+                                        n_rollouts=5, seed=2)
