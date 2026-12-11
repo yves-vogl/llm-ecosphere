@@ -17,8 +17,14 @@ import torch
 from minillm.config import ModelConfig
 from minillm.game import Game, O, X
 from minillm.model import GPT
-from minillm.rl import (RunningMean, game_return, play_episode,
-                        policy_gradient_loss, random_move, run_iteration)
+from minillm.rl import (
+    RunningMean,
+    game_return,
+    play_episode,
+    policy_gradient_loss,
+    random_move,
+    run_iteration,
+)
 from minillm.tokenizer import Tokenizer
 from minillm.utils import legal_move_logprobs_grad
 
@@ -180,4 +186,4 @@ def test_gradient_steps_change_parameters():
         optimizer.step()
 
     after = list(model.parameters())
-    assert any(not torch.allclose(b, a) for b, a in zip(before, after))
+    assert any(not torch.allclose(b, a) for b, a in zip(before, after, strict=True))

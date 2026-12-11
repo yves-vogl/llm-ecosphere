@@ -21,7 +21,9 @@ def test_split_is_disjoint_and_deterministic():
     train2, val2 = split_games(games, val_frac=0.1, seed=42)
     assert train1 == train2 and val1 == val2
     assert len(val1) == 10
-    ids = lambda gs: {g["moves"][0] for g in gs}
+    def ids(gs):
+        return {g["moves"][0] for g in gs}
+
     assert ids(train1) & ids(val1) == set()
 
 

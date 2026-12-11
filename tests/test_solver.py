@@ -112,7 +112,6 @@ def test_sample_random_games_are_legal_complete_games():
 
 def test_sample_expert_games_expert_moves_are_solver_optimal():
     from minillm.solver import EMPTY, apply_move, best_moves, sample_expert_games, to_move
-    from minillm.game import COLS
 
     for expert in ("X", "O"):
         games = sample_expert_games(expert, 50, seed=3)

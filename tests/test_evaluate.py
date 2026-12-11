@@ -10,12 +10,18 @@ import pytest
 import torch
 
 from minillm.config import ModelConfig
-from minillm.dataset import (split_games, to_gambler_games, write_jsonl)
-from minillm.evaluate import (eval_expert_agreement, eval_matches,
-                              eval_on_val_games, eval_rollout_legality,
-                              finetune_train_games, held_out_games,
-                              model_move_strict, optimal_opponent,
-                              random_opponent)
+from minillm.dataset import split_games, to_gambler_games, write_jsonl
+from minillm.evaluate import (
+    eval_expert_agreement,
+    eval_matches,
+    eval_on_val_games,
+    eval_rollout_legality,
+    finetune_train_games,
+    held_out_games,
+    model_move_strict,
+    optimal_opponent,
+    random_opponent,
+)
 from minillm.game import Game, O, X
 from minillm.model import GPT
 from minillm.solver import enumerate_all_games, enumerate_expert_games

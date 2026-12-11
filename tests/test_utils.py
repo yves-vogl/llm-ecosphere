@@ -13,10 +13,19 @@ from minillm.config import ModelConfig
 from minillm.game import Game
 from minillm.model import GPT
 from minillm.tokenizer import CharTokenizer, Tokenizer
-from minillm.utils import (greedy_unit, legal_move_logprobs,
-                           legal_move_logprobs_grad, logits_for_ids,
-                           logits_for_ids_grad, next_token_logits, non_negative_int, positive_float,
-                           positive_int, sample_unit, tokenizer_for_checkpoint)
+from minillm.utils import (
+    greedy_unit,
+    legal_move_logprobs,
+    legal_move_logprobs_grad,
+    logits_for_ids,
+    logits_for_ids_grad,
+    next_token_logits,
+    non_negative_int,
+    positive_float,
+    positive_int,
+    sample_unit,
+    tokenizer_for_checkpoint,
+)
 
 CPU = torch.device("cpu")
 
@@ -60,7 +69,7 @@ def test_char_legal_move_logprobs_follow_the_chain_rule():
     game = Game()
     legal = game.legal_moves()  # A1, B1, C1
     got = legal_move_logprobs(model, tok, game.history, legal, CPU)
-    for move, score in zip(legal, got):
+    for move, score in zip(legal, got, strict=True):
         prefix = list(tok.encode_prompt(game.history))
         expected = 0.0
         for token_id in tok.encode_move(move):

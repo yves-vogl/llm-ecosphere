@@ -50,9 +50,15 @@ import torch.nn.functional as F
 from .game import Game, O, X
 from .model import GPT
 from .tokenizer import Tokenizer
-from .utils import (legal_move_logprobs_grad, load_model, pick_device,
-                    positive_float, positive_int, set_seed,
-                    tokenizer_for_checkpoint)
+from .utils import (
+    legal_move_logprobs_grad,
+    load_model,
+    pick_device,
+    positive_float,
+    positive_int,
+    set_seed,
+    tokenizer_for_checkpoint,
+)
 
 SIDES = (X, O)
 
@@ -249,7 +255,7 @@ def main() -> None:
 
     print(f"init         {init_from} (stage {ckpt.get('stage')}, "
           f"tokenizer {tokenizer.name})")
-    print(f"objective    rl (REINFORCE vs uniform-random opponent, alternating sides)")
+    print("objective    rl (REINFORCE vs uniform-random opponent, alternating sides)")
     print(f"schedule     {args.iters} iters x {args.games_per_iter} games/iter, "
           f"lr {args.lr:.0e}")
     print()

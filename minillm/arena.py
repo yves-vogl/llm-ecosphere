@@ -39,16 +39,23 @@ from __future__ import annotations
 import argparse
 import random
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import torch
 
 from .evaluate import optimal_opponent, random_opponent
-from .game import COLS, N, Game, IllegalMoveError, other
+from .game import COLS, Game, IllegalMoveError, N, other
 from .play import model_move, referee_verdict, show_distribution
-from .utils import (default_checkpoint, load_model, next_token_logits,
-                    pick_device, positive_int, set_seed, tokenizer_for_checkpoint)
+from .utils import (
+    default_checkpoint,
+    load_model,
+    next_token_logits,
+    pick_device,
+    positive_int,
+    set_seed,
+    tokenizer_for_checkpoint,
+)
 
 Policy = Callable[[Game], str]
 
@@ -160,11 +167,11 @@ def play_match(main_policy: Policy, opponent_policy: Policy, n_games: int) -> Co
 
 def print_summary(label_a: str, label_b: str, n_games: int, outcomes: Counter, mode: str) -> None:
     """Friendly W/D/L report: the two players, N games, counts + percentages."""
-    w, d, l = outcomes["win"], outcomes["draw"], outcomes["loss"]
+    w, d, n_lost = outcomes["win"], outcomes["draw"], outcomes["loss"]
     print(f"\n{label_a}  vs  {label_b}   |   {n_games} games   |   model plays: {mode}")
     print(f"  win  {w:4d} / {n_games}   ({w / n_games:6.1%})")
     print(f"  draw {d:4d} / {n_games}   ({d / n_games:6.1%})")
-    print(f"  loss {l:4d} / {n_games}   ({l / n_games:6.1%})")
+    print(f"  loss {n_lost:4d} / {n_games}   ({n_lost / n_games:6.1%})")
 
 
 # ----------------------------------------------------------------------

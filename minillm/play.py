@@ -28,9 +28,16 @@ import torch.nn.functional as F
 
 from .game import COLS, Game, IllegalMoveError, N, other
 from .tokenizer import Tokenizer
-from .utils import (default_checkpoint, greedy_unit, legal_move_logprobs,
-                    load_model, next_token_logits, pick_device, sample_unit,
-                    tokenizer_for_checkpoint)
+from .utils import (
+    default_checkpoint,
+    greedy_unit,
+    legal_move_logprobs,
+    load_model,
+    next_token_logits,
+    pick_device,
+    sample_unit,
+    tokenizer_for_checkpoint,
+)
 
 HELP = """commands:
   A / B / C     drop a piece into that column

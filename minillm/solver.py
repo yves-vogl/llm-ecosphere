@@ -21,9 +21,9 @@ just hashable so `functools.lru_cache` can memoize on it.
 from __future__ import annotations
 
 import random
-from functools import lru_cache
+from functools import cache
 
-from .game import COLS, LINES, N, O, RESULT_DRAW, RESULT_O, RESULT_X, X
+from .game import COLS, LINES, RESULT_DRAW, RESULT_O, RESULT_X, N, O, X
 
 State = tuple[str, ...]  # one stack string per column, N of them
 EMPTY: State = ("",) * N
@@ -85,7 +85,7 @@ def result_token(stacks: State) -> str:
 # ----------------------------------------------------------------------
 # Negamax
 # ----------------------------------------------------------------------
-@lru_cache(maxsize=None)
+@cache
 def negamax(stacks: State) -> int:
     """Game value from the perspective of the player to move.
 

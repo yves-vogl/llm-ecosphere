@@ -258,6 +258,32 @@ jobs:
       - name: Run test suite
         run: pytest -q
 
+  lint:
+    # Not a required check: style findings should not block a merge on
+    # their own. ruff is installed from the hash-pinned lockfile; the
+    # rules live in pyproject.toml.
+    name: Lint (ruff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff (hash-pinned)
+        run: pip install --require-hashes --no-deps -r requirements/lint.txt
+
+      - name: ruff check
+        run: ruff check .
+
   secret-scan:
     # gitleaks scans for inadvertently committed secrets. The
     # branch-protection rule references this job by its NAME

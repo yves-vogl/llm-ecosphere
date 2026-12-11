@@ -165,14 +165,14 @@ class Game:
         self.history.append(move)
 
     @classmethod
-    def from_moves(cls, moves: list[str]) -> "Game":
+    def from_moves(cls, moves: list[str]) -> Game:
         """Replay a list of moves from the empty board."""
         game = cls()
         for move in moves:
             game.push(move)
         return game
 
-    def copy(self) -> "Game":
+    def copy(self) -> Game:
         return Game(stacks=list(self.stacks), history=list(self.history))
 
     # ------------------------------------------------------------------

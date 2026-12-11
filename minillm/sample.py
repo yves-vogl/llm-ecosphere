@@ -19,8 +19,13 @@ import torch
 
 from .game import Game, IllegalMoveError
 from .tokenizer import EOS, MOVE_TOKENS
-from .utils import (default_checkpoint, load_model, pick_device, positive_int,
-                    tokenizer_for_checkpoint)
+from .utils import (
+    default_checkpoint,
+    load_model,
+    pick_device,
+    positive_int,
+    tokenizer_for_checkpoint,
+)
 
 
 def verify_transcript(tokens: list[str]) -> str:

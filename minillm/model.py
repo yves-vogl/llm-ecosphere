@@ -375,7 +375,7 @@ class GPT(nn.Module):
         return {"model": self.state_dict(), "config": asdict(self.config), **extra}
 
     @classmethod
-    def from_checkpoint(cls, ckpt: dict, device: torch.device) -> "GPT":
+    def from_checkpoint(cls, ckpt: dict, device: torch.device) -> GPT:
         model = cls(ModelConfig(**ckpt["config"]))
         model.load_state_dict(ckpt["model"])
         model.to(device)
