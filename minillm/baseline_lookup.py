@@ -35,7 +35,8 @@ from pathlib import Path
 import torch
 
 from .dataset import read_jsonl, split_games
-from .evaluate import eval_on_val_games, eval_expert_agreement, model_move_strict
+from .evaluate import (eval_on_val_games, eval_expert_agreement, held_out_games,
+                       model_move_strict)
 from .game import Game
 from .solver import best_moves
 from .tokenizer import Tokenizer
@@ -186,11 +187,17 @@ def main() -> None:
     games = read_jsonl(Path(args.data_dir) / "all_games.jsonl")
     # Same split seed and fraction training used, so "training split"
     # means exactly what it meant to the network.
-    train_games, val_games = split_games(games, val_frac=ckpt.get("val_frac", 0.1))
+    train_games, _ = split_games(games, val_frac=ckpt.get("val_frac", 0.1))
+    # Held-out for the NETWORK: also drops games its finetuning trained on.
+    val_games, n_excluded = held_out_games(games, ckpt, args.data_dir)
     table = LookupModel(train_games, tokenizer)
 
     print(f"lookup table: {len(table.table):,} distinct training prefixes "
-          f"({len(train_games):,} games); network: {ckpt_path}\n")
+          f"({len(train_games):,} games); network: {ckpt_path}")
+    if n_excluded:
+        print(f"{n_excluded} games excluded from the held-out set "
+              f"(the network's finetuning trained on them)")
+    print()
 
     results = {
         "table_prefixes": len(table.table),

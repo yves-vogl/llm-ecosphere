@@ -1,5 +1,7 @@
 """Token <-> id mapping must be exact and stable."""
 
+import json
+
 import pytest
 
 from minillm.tokenizer import (CHAR_VOCAB, MAX_GAME_CHARS, MAX_GAME_TOKENS,
@@ -49,6 +51,18 @@ def test_save_load(tmp_path):
     tok = Tokenizer()
     tok.save(tmp_path / "vocab.json")
     assert Tokenizer.load(tmp_path / "vocab.json").token_to_id == tok.token_to_id
+
+
+def test_load_rejects_a_tampered_vocab_file(tmp_path):
+    path = tmp_path / "vocab.json"
+    tok = Tokenizer()
+    tok.save(path)
+    tampered = dict(tok.token_to_id)
+    first, second = list(tampered)[:2]
+    tampered[first], tampered[second] = tampered[second], tampered[first]
+    path.write_text(json.dumps(tampered))
+    with pytest.raises(ValueError):
+        Tokenizer.load(path)
 
 
 # ----------------------------------------------------------------------

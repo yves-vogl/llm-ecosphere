@@ -45,10 +45,10 @@ from typing import Callable
 import torch
 
 from .evaluate import optimal_opponent, random_opponent
-from .game import COLS, Game, IllegalMoveError, other
+from .game import COLS, N, Game, IllegalMoveError, other
 from .play import model_move, referee_verdict, show_distribution
 from .utils import (default_checkpoint, load_model, next_token_logits,
-                    pick_device, set_seed, tokenizer_for_checkpoint)
+                    pick_device, positive_int, set_seed, tokenizer_for_checkpoint)
 
 Policy = Callable[[Game], str]
 
@@ -142,7 +142,8 @@ def play_match(main_policy: Policy, opponent_policy: Policy, n_games: int) -> Co
     alternation evaluate.eval_matches uses). Outcomes are counted from
     main_policy's perspective: Counter with keys "win"/"draw"/"loss".
     """
-    assert n_games > 0, "--games must be positive"
+    if n_games <= 0:
+        raise ValueError(f"n_games must be positive, got {n_games}")
     outcomes: Counter = Counter()
     for i in range(n_games):
         main_side = "X" if i % 2 == 0 else "O"
@@ -195,7 +196,7 @@ def read_human_input(game: Game) -> str:
             return "U"
         if len(raw) == 1 and raw in COLS:
             height = len(game.stacks[COLS.index(raw)])
-            if height >= 3:
+            if height >= N:
                 print(f"  column {raw} is full")
                 continue
             raw = f"{raw}{height + 1}"
@@ -263,7 +264,7 @@ def main() -> None:
                         help="checkpoint to load and drive (default: finetune, else pretrain)")
     parser.add_argument("--vs", required=True,
                         help="human | random | solver | path to a second checkpoint")
-    parser.add_argument("--games", type=int, default=200,
+    parser.add_argument("--games", type=positive_int, default=200,
                         help="number of games for non-interactive modes (default: 200)")
     parser.add_argument("--temperature", type=float, default=0.0,
                         help="0 = strict argmax over legal moves (default); "
