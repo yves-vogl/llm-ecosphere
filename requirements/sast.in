@@ -6,4 +6,4 @@
 #
 # requirements/sast.overrides lifts transitive pins that semgrep itself still
 # holds on vulnerable versions. Read it before bumping semgrep.
-semgrep==1.189.0
+semgrep==1.190.0
